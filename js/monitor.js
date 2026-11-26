@@ -352,46 +352,55 @@
     });
     mach.append(mh, groups);
 
-    // Recent activity + situations
-    var side = h('aside', 'side');
-    var act = h('section', 'panel');
+    // Recent activity: compact rows, two columns on wide screens
+    var act = h('section', 'panel activity');
     act.setAttribute('aria-label', 'Recent activity');
     act.appendChild(h('h2', null, 'Recent activity'));
     dom.noActivity = h('p', null, 'Nothing yet in this view. New items appear as the trace draws them.');
     act.appendChild(dom.noActivity);
     dom.rows = [];
-    for (var r = 0; r < 8; r++) {
+    var rowBox = h('div', 'rows');
+    act.appendChild(rowBox);
+    for (var r = 0; r < 6; r++) {
       var row = h('button', 'row');
       row.type = 'button';
       var parts = { t: h('span', 't'), x: h('span', 'x'), m: h('span', 'm'), b: h('span', 'badge') };
-      row.append(parts.t, parts.x, parts.m, parts.b);
+      var body = h('span', 'body');
+      body.append(parts.x, parts.m);
+      row.append(parts.t, body, parts.b);
       row.addEventListener('click', (function (rw) {
         return function () { if (rw.dataset.m) self.setView({ type: 'machine', id: rw.dataset.m }); };
       })(row));
-      act.appendChild(row);
+      rowBox.appendChild(row);
       dom.rows.push({ btn: row, parts: parts });
     }
-    side.appendChild(act);
 
+    // Situations (mockup only): a strip just above the monitor, so the
+    // button and its effect sit together
+    var situations = null;
     if (model.scenarios && model.scenarios.length) {
-      var sc = h('section', 'panel');
-      sc.setAttribute('aria-label', 'Try a situation');
-      sc.append(h('h2', null, 'Try a situation'),
-        h('p', null, 'Simulated data. Each situation shows up on the trace straight away.'));
+      situations = h('section', 'situations');
+      situations.setAttribute('aria-label', 'Try a situation');
+      var intro = h('div', 'sit-intro');
+      intro.append(h('h2', null, 'Try a situation'),
+        h('p', null, 'Pick one and watch the monitor react.'));
+      var btns = h('div', 'sit-buttons');
       dom.scen = {};
       model.scenarios.forEach(function (x) {
         var b = h('button', 'scen');
         b.type = 'button';
         b.append(h('b', null, x.label), h('span', null, x.desc));
         b.addEventListener('click', function () { self.setScenario(x.id); });
-        sc.appendChild(b);
+        btns.appendChild(b);
         dom.scen[x.id] = b;
       });
-      side.appendChild(sc);
+      situations.append(intro, btns);
     }
 
-    bottom.append(mach, side);
-    wrap.append(head, dom.banner, screen, bottom);
+    bottom.append(mach, act);
+    wrap.appendChild(head);
+    if (situations) wrap.appendChild(situations);
+    wrap.append(dom.banner, screen, bottom);
     root.appendChild(wrap);
   };
 
