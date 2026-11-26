@@ -1,0 +1,73 @@
+/*
+ * sample-feed.js - made-up data in the live format, for previewing the
+ * Live view before the real feed is connected (and for testing).
+ *
+ * It behaves like /api/latest: fetchLatest() resolves to the same JSON,
+ * with a new snapshot every 15 seconds. The page labels it "Sample data"
+ * whenever it is in use.
+ */
+(function () {
+  'use strict';
+
+  var MACHINES = [
+    { name: 'Server 1', role: 'Security server (Linux)', open: 14 },
+    { name: 'Server 2', role: 'Windows Server', open: 22 },
+    { name: 'Test PC 1', role: 'Windows Server test machine', open: 31 },
+    { name: 'Test PC 2', role: 'Windows 11 test machine', open: 27 },
+    { name: 'Front desk PC', role: 'Windows 10 PC', open: 19 }
+  ];
+
+  var ROUTINE = {
+    linux: [['Sign-in attempt for a user that doesn’t exist (routine scan)', 5], ['Software list refreshed', 3]],
+    windows: [['Successful Windows sign-in', 3], ['Windows service started', 3], ['Scheduled task ran', 3], ['User signed out', 3]]
+  };
+
+  function SampleFeed(intervalS) {
+    this.interval = intervalS || 15;
+    this.machines = MACHINES.map(function (m) { return { name: m.name, role: m.role, online: true, open: m.open, downFor: 0 }; });
+    this.snapshots = [];
+    this.seq = 1000;
+    // Fifteen minutes of history, so the page starts full.
+    var now = Date.now();
+    for (var k = 59; k >= 1; k--) this.make(now - k * this.interval * 1000);
+    this.nextAt = now;
+  }
+
+  var P = SampleFeed.prototype;
+
+  P.make = function (at) {
+    var R = Math.random, iv = this.interval * 1000, items = [];
+    function item(m, kind, level, answer, title) {
+      items.push({ at: new Date(at - Math.floor(R() * iv)).toISOString(), machine: m.name, kind: kind, level: level, answer: answer, title: title });
+    }
+    this.machines.forEach(function (m) {
+      // Occasionally a test machine stops reporting for about a minute.
+      if (m.downFor > 0) { m.downFor -= 1; if (m.downFor === 0) m.online = true; }
+      else if (/^Test PC/.test(m.name) && R() < 0.004) { m.online = false; m.downFor = 4; }
+      if (!m.online) return;
+      var pool = m.name === 'Server 1' ? ROUTINE.linux : ROUTINE.windows;
+      if (R() < 0.35) { var r = pool[Math.floor(R() * pool.length)]; item(m, 'event', r[1], 'none', r[0]); }
+      if (R() < 0.04) item(m, 'event', 7, 'watch', 'Several failed sign-ins in a row');
+      if (R() < 0.02) item(m, 'event', 8, 'watch', 'Program started from an unusual folder');
+      if (R() < 0.006) item(m, 'event', 10, 'act', 'Failed sign-ins from outside your network');
+      if (R() < 0.01) { m.open += 1; item(m, 'exposure', 7, 'watch', 'Security check failed: a weak setting was found'); }
+      else if (R() < 0.01 && m.open > 3) { m.open -= 1; item(m, 'exposure', 3, 'good', 'An out-of-date program was updated'); }
+    });
+    this.seq += 1;
+    this.snapshots.push({
+      seq: this.seq,
+      at: new Date(at).toISOString(),
+      machines: this.machines.map(function (m) { return { name: m.name, role: m.role, online: m.online, open: m.open }; }),
+      items: items
+    });
+    if (this.snapshots.length > 60) this.snapshots.shift();
+  };
+
+  P.fetchLatest = function () {
+    var now = Date.now();
+    while (this.nextAt <= now) { this.make(this.nextAt); this.nextAt += this.interval * 1000; }
+    return Promise.resolve({ v: 1, interval_s: this.interval, snapshots: this.snapshots.slice() });
+  };
+
+  window.SampleFeed = SampleFeed;
+})();

@@ -91,6 +91,8 @@
     this.acc = 0;
     this.buf = { events: new Array(N), exposure: new Array(N), health: new Array(N) };
     this.timers = [];
+    // No clusters (the Live view): show every machine's card directly.
+    this.flat = !model.groups || model.groups.length === 0;
     model.tick(0, N);
     this.build();
     this.prefill();
@@ -171,7 +173,7 @@
   P.writeSample = function (i) {
     var model = this.model;
     model.sweepEvents.forEach(function (e) {
-      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'event', e.verdict, e.text); }
+      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'event', e.verdict, e.text, e.t); }
     });
     this.store(i, this.sample(i, false));
   };
@@ -321,9 +323,10 @@
     // Clusters: one tile each at the top level. Selecting a cluster opens
     // its machine cards underneath.
     var mach = h('section', 'machines');
-    mach.setAttribute('aria-label', 'Clusters');
+    mach.setAttribute('aria-label', this.flat ? 'Machines' : 'Clusters');
     var mh = h('div', 'sec-head');
-    mh.append(h('h2', null, 'Clusters'), h('span', null, 'Pick a cluster to see its machines'));
+    mh.append(h('h2', null, this.flat ? 'Machines' : 'Clusters'),
+      h('span', null, this.flat ? 'Pick a machine to put it on the monitor' : 'Pick a cluster to see its machines'));
     var tiles = h('div', 'clusters');
     dom.groups = {};
     model.groups.forEach(function (g) {
@@ -341,13 +344,13 @@
       dom.groups[g.id] = { btn: t, status: st, label: label, stats: stats, stats2: stats2, count: count };
     });
 
-    var detail = h('div', 'detail');
+    var detail = h('div', this.flat ? 'detail flat' : 'detail');
     var dh = h('div', 'sec-head');
     dom.detailTitle = h('h2');
     var close = h('button', 'link-btn', 'Back to all clusters');
     close.type = 'button';
     close.addEventListener('click', function () { self.setView({ type: 'all' }); });
-    dh.append(dom.detailTitle, close);
+    if (!this.flat) dh.append(dom.detailTitle, close);
     var cards = h('div', 'cards');
     dom.cards = {};
     model.machines.forEach(function (m) {
@@ -362,9 +365,11 @@
       cards.appendChild(c);
       dom.cards[m.id] = { btn: c, status: st, label: label, stats: stats };
     });
-    detail.append(dh, cards);
+    if (this.flat) detail.append(cards);
+    else detail.append(dh, cards);
     dom.detail = detail;
-    mach.append(mh, tiles, detail);
+    if (this.flat) mach.append(mh, detail);
+    else mach.append(mh, tiles, detail);
 
     // Recent activity: compact rows, two columns on wide screens
     var act = h('section', 'panel activity');
@@ -517,15 +522,16 @@
 
     // Clusters and (for the selected cluster) machine cards
     var groupText = { act: 'Act now', watch: 'Keep an eye on it', good: 'Improving', calm: 'Normal' };
-    var openGroup = this.view.type === 'all' ? null : ms[0].group;
+    var openGroup = this.flat ? '' : (this.view.type === 'all' ? null : ms[0].group);
     var evCount = {};
     model.log.forEach(function (l) {
       if (l.kind === 'event' && now - l.t < 900000) evCount[l.m] = (evCount[l.m] || 0) + 1;
     });
     var agg = {};
     model.groups.forEach(function (g) { agg[g.id] = { worst: 'calm', rep: 0, ev: 0, open: 0, counts: { act: 0, watch: 0, good: 0, calm: 0 } }; });
+    var flatAgg = { worst: 'calm', rep: 0, ev: 0, open: 0, counts: { act: 0, watch: 0, good: 0, calm: 0 } };
     model.machines.forEach(function (m) {
-      var st = self.mStatus(m), a = agg[m.group];
+      var st = self.mStatus(m), a = agg[m.group] || flatAgg;
       if (ORDER[st] > ORDER[a.worst]) a.worst = st;
       if (m.online) a.rep += 1;
       a.counts[st] += 1;
@@ -556,7 +562,7 @@
       G.stats.textContent = total + ' machines · ' + (a.rep === total ? 'all reporting' : a.rep + ' reporting');
       G.stats2.textContent = a.ev + (a.ev === 1 ? ' event · ' : ' events · ') + a.open + ' open';
     });
-    dom.detail.hidden = !openGroup;
+    dom.detail.hidden = openGroup === null;
     if (openGroup) {
       var og = model.groups.filter(function (g) { return g.id === openGroup; })[0];
       dom.detailTitle.textContent = og.name + ' · ' + model.machines.filter(function (m) { return m.group === openGroup; }).length + ' machines';
@@ -613,6 +619,11 @@
   P.stop = function () {
     this.timers.forEach(clearInterval);
     this.timers = [];
+  };
+
+  P.destroy = function () {
+    this.stop();
+    this.root.textContent = '';
   };
 
   window.VitalMonitor = VitalMonitor;

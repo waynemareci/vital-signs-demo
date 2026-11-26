@@ -18,9 +18,18 @@ The page has two views, switched at the top:
 | View | Address | Data | Lines |
 |---|---|---|---|
 | Mockup | `/#mockup` (default) | Simulated, with "Try a situation" buttons | Events, Exposure |
-| Live | `/#live` | Real data from the test lab (coming next) | Events, Exposure, Health |
+| Live | `/#live` | Real data from the test lab, via `/api/latest` | Events, Exposure, Health |
 
-Add `?sweep=5` to the address for a faster demo (5-second sweeps).
+The Mockup groups its 35 simulated machines into six clusters. The Live view
+shows one card per real machine (no clusters), runs about one update behind
+real time, and says so plainly when the feed is paused or not connected yet.
+Until the feed exists it offers a preview with sample data, clearly labelled.
+
+Address options:
+- `?sweep=5` speeds up the Mockup (5-second sweeps).
+- `?feed=sample` opens the Live view with sample data straight away.
+
+The live data format is described in [docs/live-data-format.md](docs/live-data-format.md).
 
 ## Files
 
@@ -29,7 +38,10 @@ index.html        page, Mockup | Live switch
 css/style.css     navy and gold styling
 js/monitor.js     the monitor engine: traces, banner, machines, activity
 js/simulator.js   made-up data for the Mockup
-js/app.js         switches between the two views
+js/live.js        the Live view's model: turns live snapshots into traces
+js/sample-feed.js sample data in the live format (preview and testing)
+js/app.js         switches between the views; polls /api/latest
+docs/             the live data format
 ```
 
 No build step and no dependencies: it is plain HTML, CSS and JavaScript.
@@ -59,8 +71,8 @@ Then open http://localhost:8080 in a browser.
 
 ## Coming next
 
-- `api/latest`: a small Vercel function that returns the newest lab summary.
-- The Live view, fed by `api/latest`.
+- `api/latest`: a small Vercel function that returns the newest lab summary
+  from Upstash Redis.
 - On the lab side, `demo_publisher.py` (in the wazuh_middleware repository)
   sends a cleaned-up summary every 15 seconds. Only demo names, counts and
   plain-language alert titles leave the lab: never IP addresses, user names,

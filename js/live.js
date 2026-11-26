@@ -1,0 +1,167 @@
+/*
+ * live.js - the model behind the Live view.
+ *
+ * Takes snapshots in the format described in docs/live-data-format.md and
+ * turns them into what the monitor engine expects: machines, a log of
+ * recent activity, and the alerts to draw on the next sweep.
+ *
+ * The trace runs one update behind real time: alerts from the latest
+ * snapshot are spread across the next sweep in the order they happened.
+ */
+(function () {
+  'use strict';
+
+  function expAt(m, i, N) {
+    if (i <= m.expStart) return m.expPrev;
+    var p = Math.min(1, (i - m.expStart) / Math.max(1, N - m.expStart));
+    var k = p * p * (3 - 2 * p);
+    return m.expPrev + (m.expTarget - m.expPrev) * k;
+  }
+
+  var ANSWERS = { none: 1, watch: 1, act: 1, good: 1 };
+  var KINDS = { event: 1, exposure: 1, health: 1 };
+
+  function LiveModel() {
+    this.groups = [];          // no clusters in the Live view
+    this.machines = [];
+    this.log = [];
+    this.logId = 0;
+    this.sweepEvents = [];
+    this.tickNo = 0;
+    this.lastUpdate = new Date(0);
+    this.lastSeq = -1;
+    this.lastAt = null;        // time of the newest snapshot received (ms)
+    this.interval = 15;
+    this.pending = [];
+  }
+
+  var P = LiveModel.prototype;
+
+  // The log stays newest first. Live alerts arrive up to one update late,
+  // so each goes in at its own time rather than simply at the top.
+  P.addLog = function (m, kind, verdict, text, t) {
+    this.logId += 1;
+    var entry = { id: this.logId, t: t || Date.now(), m: m, kind: kind, verdict: verdict, text: text };
+    var i = 0;
+    while (i < this.log.length && this.log[i].t > entry.t) i++;
+    this.log.splice(i, 0, entry);
+    if (this.log.length > 400) this.log.pop();
+  };
+
+  P.machineKey = function () {
+    return this.machines.map(function (m) { return m.id; }).join('\n');
+  };
+
+  function clean(item) {
+    return {
+      t: Date.parse(item.at) || Date.now(),
+      m: String(item.machine || ''),
+      kind: KINDS[item.kind] ? item.kind : 'event',
+      level: Math.max(0, Math.min(15, Number(item.level) || 0)),
+      answer: ANSWERS[item.answer] ? item.answer : 'none',
+      title: String(item.title || 'Activity')
+    };
+  }
+
+  // Take in a response from /api/latest. Returns true when the set of
+  // machines changed, so the page can redraw its cards.
+  P.ingest = function (data) {
+    var self = this;
+    if (!data || !Array.isArray(data.snapshots)) return false;
+    if (data.interval_s) this.interval = Number(data.interval_s) || 15;
+    var snaps = data.snapshots
+      .filter(function (s) { return s && typeof s.seq === 'number' && s.seq > self.lastSeq; })
+      .sort(function (a, b) { return a.seq - b.seq; });
+    if (!snaps.length) return false;
+    var latest = snaps[snaps.length - 1];
+    var before = this.machineKey();
+
+    if (this.lastSeq < 0) {
+      // First load: show the current state straight away, and fill Recent
+      // activity from the history so the page doesn't start empty.
+      this.machines = (latest.machines || []).map(function (sm) {
+        var open = Number(sm.open) || 0;
+        return {
+          id: String(sm.name), group: '', role: String(sm.role || ''), online: !!sm.online,
+          cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0
+        };
+      });
+      snaps.forEach(function (s) {
+        (s.items || []).forEach(function (raw) {
+          var it = clean(raw);
+          self.addLog(it.m, it.kind, it.answer, it.title, it.t);
+        });
+      });
+      this.log.sort(function (a, b) { return b.t - a.t; });
+      this.lastUpdate = new Date(Date.parse(latest.at) || Date.now());
+    } else {
+      this.pending = this.pending.concat(snaps);
+      // New machines appear at once; their alerts start with the next sweep.
+      (latest.machines || []).forEach(function (sm) {
+        if (!self.machines.some(function (m) { return m.id === String(sm.name); })) {
+          var open = Number(sm.open) || 0;
+          self.machines.push({ id: String(sm.name), group: '', role: String(sm.role || ''), online: !!sm.online,
+            cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0 });
+        }
+      });
+    }
+    this.lastSeq = latest.seq;
+    this.lastAt = Date.parse(latest.at) || Date.now();
+    return this.machineKey() !== before;
+  };
+
+  // Called by the monitor at the start of every sweep (and mid-sweep is
+  // never needed here): apply the snapshots that arrived since last time.
+  P.tick = function (start, N) {
+    var self = this;
+    this.tickNo += 1;
+    this.sweepEvents = this.sweepEvents.filter(function (e) { return start > 0 && e.idx < start; });
+    this.machines.forEach(function (m) {
+      m.expPrev = expAt(m, start, N);
+      m.expStart = start;
+    });
+    var snaps = this.pending;
+    this.pending = [];
+    if (!snaps.length) return;
+    var latest = snaps[snaps.length - 1];
+    this.lastUpdate = new Date(Date.parse(latest.at) || Date.now());
+
+    var byName = {};
+    this.machines.forEach(function (m) { byName[m.id] = m; });
+    (latest.machines || []).forEach(function (sm) {
+      var m = byName[String(sm.name)];
+      if (!m) return;
+      var online = !!sm.online;
+      if (m.online && !online) self.addLog(m.id, 'health', 'act', 'Stopped reporting', Date.parse(latest.at));
+      if (!m.online && online) {
+        m.cameBackTick = self.tickNo;
+        self.addLog(m.id, 'health', 'good', 'Reporting again', Date.parse(latest.at));
+      }
+      m.online = online;
+      if (sm.role) m.role = String(sm.role);
+      m.expTarget = Number(sm.open) || 0;
+    });
+
+    // Spread this update's alerts across the sweep in the order they happened.
+    var items = [];
+    snaps.forEach(function (s) { (s.items || []).forEach(function (raw) { items.push(clean(raw)); }); });
+    var t1 = Date.parse(latest.at) || Date.now();
+    var t0 = (Date.parse(snaps[0].at) || t1) - this.interval * 1000;
+    var span = Math.max(1, t1 - t0);
+    var lo = Math.min(start + 6, N - 2), hi = Math.max(lo, N - 8);
+    items.sort(function (a, b) { return a.t - b.t; }).forEach(function (it) {
+      if (!byName[it.m]) return;
+      if (it.kind === 'event') {
+        var f = Math.max(0, Math.min(1, (it.t - t0) / span));
+        self.sweepEvents.push({
+          m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.level,
+          verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, fired: false
+        });
+      } else {
+        self.addLog(it.m, it.kind, it.answer, it.title, it.t);
+      }
+    });
+  };
+
+  window.LiveModel = LiveModel;
+})();

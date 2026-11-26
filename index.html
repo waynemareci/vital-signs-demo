@@ -30,19 +30,25 @@
   </section>
 
   <section id="view-live" aria-label="Live data" hidden>
-    <div class="mode mode-live">
-      <strong>Live</strong>
-      <span>Real data from our test lab, updated every 15 seconds. Machine names are replaced with demo names.</span>
+    <div id="live-mode" class="mode mode-offline">
+      <strong id="live-mode-label">Live</strong>
+      <span id="live-status" aria-live="polite">Connecting to the live feed…</span>
     </div>
-    <div class="placeholder">
-      <h2>Live view: coming next</h2>
-      <p>This view will show the same monitor, with Events, Exposure and Health, fed by real activity from our test lab. It isn’t connected yet.</p>
-      <p><a href="#mockup">Back to the mockup</a></p>
+    <div id="live-offline" class="placeholder" hidden>
+      <h2>The live feed isn’t connected yet</h2>
+      <p>When it is, this view shows the same monitor fed by real activity from our test lab, with Events, Exposure and Health, and a card for each machine.</p>
+      <div class="actions">
+        <button type="button" id="live-sample" class="btn">Preview with sample data</button>
+        <a href="#mockup">Back to the mockup</a>
+      </div>
     </div>
+    <div id="live-monitor"></div>
   </section>
 </div>
 <script src="js/monitor.js"></script>
 <script src="js/simulator.js"></script>
+<script src="js/live.js"></script>
+<script src="js/sample-feed.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
