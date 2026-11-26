@@ -1,0 +1,572 @@
+/*
+ * monitor.js - the "bedside monitor" engine.
+ *
+ * Draws up to three traces (Events, Exposure, Health) that sweep across the
+ * screen like a patient monitor, plus the alarm banner, machine cards, recent
+ * activity and (for the mockup) the situation buttons.
+ *
+ * The engine knows nothing about where data comes from. It is handed a
+ * "model" object that holds machines, groups, a log and the events planned
+ * for the current sweep. The mockup's model is the simulator (simulator.js);
+ * the live view will get a model fed by real data.
+ *
+ * One sweep across the screen = one update (15 seconds by default). When the
+ * sweep starts again the engine asks the model for the next update.
+ */
+(function () {
+  'use strict';
+
+  var N = 600;          // samples across the screen
+  var GAP = 14;         // blank gap ahead of the sweep, like a real monitor
+  var FRAME_MS = 50;    // 20 frames a second
+  var PANEL_MS = 250;   // how often the text panels refresh
+  var SVGNS = 'http://www.w3.org/2000/svg';
+
+  var COLORS = { act: '#FF5D73', watch: '#F5B841', good: '#3DDC97' };
+
+  var LANE_DEFS = {
+    events: {
+      name: 'EVENTS', color: '#DCE6F2', unit: 'events in the last 15 min',
+      desc: 'Something happened. Spike height shows how serious.'
+    },
+    exposure: {
+      name: 'EXPOSURE', color: '#B9A3FF', unit: 'open issues',
+      desc: 'Openings that stay until fixed.'
+    },
+    health: {
+      name: 'HEALTH', color: '#62C6FF', unit: 'machines reporting',
+      desc: 'Is monitoring working? One beat per check-in.'
+    }
+  };
+
+  var SPIKE = [0.25, 0.7, 1, 0.55, -0.2, -0.05];
+  var RANK = { none: 0, watch: 1, act: 2 };
+  var ORDER = { act: 3, watch: 2, good: 1, calm: 0 };
+
+  // ---- small DOM helpers ------------------------------------------------
+  function h(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function s(tag, attrs) {
+    var e = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function colorOf(state) { return COLORS[state] || null; }
+  function timeText(t) {
+    return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+  }
+
+  function hash(n) { var x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
+
+  function ecg(p) {
+    if (p < 5) return 0.12 * Math.sin(Math.PI * p / 5);
+    if (p === 6) return -0.1;
+    if (p === 7) return 0.95;
+    if (p === 8) return -0.28;
+    if (p >= 12 && p < 20) return 0.22 * Math.sin(Math.PI * (p - 12) / 8);
+    return 0;
+  }
+
+  // Exposure count for one machine at sample i: glides from its previous
+  // value to its new one over the rest of the sweep.
+  function expAt(m, i) {
+    if (i <= m.expStart) return m.expPrev;
+    var p = Math.min(1, (i - m.expStart) / Math.max(1, N - m.expStart));
+    var k = p * p * (3 - 2 * p);
+    return m.expPrev + (m.expTarget - m.expPrev) * k;
+  }
+
+  function VitalMonitor(root, model, opts) {
+    opts = opts || {};
+    this.root = root;
+    this.model = model;
+    this.lanes = opts.lanes || ['events', 'exposure', 'health'];
+    this.sweep = Math.min(60, Math.max(5, Number(opts.sweepSeconds) || 15));
+    this.view = { type: 'all' };
+    this.cursor = 0;
+    this.acc = 0;
+    this.buf = { events: new Array(N), exposure: new Array(N), health: new Array(N) };
+    this.timers = [];
+    model.tick(0, N);
+    this.build();
+    this.prefill();
+    this.renderCrumbs();
+    this.draw();
+    this.updatePanels();
+  }
+
+  var P = VitalMonitor.prototype;
+
+  P.windowMs = function () { return 4 * this.sweep * 1000; };
+
+  P.scopeMachines = function () {
+    var v = this.view, ms = this.model.machines;
+    if (v.type === 'group') return ms.filter(function (m) { return m.group === v.id; });
+    if (v.type === 'machine') return ms.filter(function (m) { return m.id === v.id; });
+    return ms;
+  };
+
+  P.backOnline = function (m) { return this.model.tickNo - m.cameBackTick <= 2; };
+
+  // ---- the traces -------------------------------------------------------
+  P.sample = function (i, prefill) {
+    var self = this, model = this.model;
+    var ms = this.scopeMachines();
+    var ids = {};
+    ms.forEach(function (m) { ids[m.id] = true; });
+    var nz = function () { return (Math.random() - 0.5) * 0.035; };
+
+    // Health: one heartbeat per second; beats drop out for machines that
+    // stopped reporting; a flat line when none report.
+    var total = ms.length;
+    var rep = ms.filter(function (m) { return m.online; }).length;
+    var hs;
+    if (rep === 0) {
+      hs = { v: nz() * 0.5, c: 'act' };
+    } else {
+      var frac = (total - rep) / total;
+      var k = Math.floor(i / 40);
+      var dropped = frac > 0 && hash(k * 7 + model.tickNo * 131) < frac;
+      var back = ms.some(function (m) { return self.backOnline(m); });
+      hs = { v: (dropped ? 0 : ecg(i % 40)) + nz(), c: frac > 0 ? 'watch' : (back ? 'good' : 'base') };
+    }
+
+    // Events: a spike per alert; height = Wazuh level, colour = answer.
+    var ev = nz() * 0.6, best = 0;
+    model.sweepEvents.forEach(function (e) {
+      if (!ids[e.m]) return;
+      if (prefill && e.idx >= self.cursor) return;
+      var d = i - e.idx;
+      if (d >= 0 && d < SPIKE.length) {
+        var val = SPIKE[d] * e.level / 15;
+        if (Math.abs(val) > Math.abs(ev)) ev = val;
+        if (RANK[e.verdict] > best) best = RANK[e.verdict];
+      }
+    });
+
+    // Exposure: a slow wave whose height follows the open-issue count.
+    var tot = 0, trend = 0;
+    ms.forEach(function (m) { tot += expAt(m, i); trend += m.expTarget - m.expPrev; });
+    var lvl = Math.min(1, tot / (34 * Math.max(1, ms.length)));
+    var ph = (i % 60) / 60;
+    var pl = Math.pow(Math.max(0, Math.sin(2 * Math.PI * ph)), 1.6) + 0.18 * Math.max(0, Math.sin(4 * Math.PI * ph - 1));
+
+    return {
+      health: hs,
+      events: { v: ev, c: ['base', 'watch', 'act'][best] },
+      exposure: { v: 0.08 + lvl * 0.55 + 0.22 * pl + nz() * 0.3, c: trend < -0.01 ? 'good' : (trend > 0.01 ? 'watch' : 'base') }
+    };
+  };
+
+  P.store = function (i, smp) {
+    this.buf.health[i] = smp.health;
+    this.buf.events[i] = smp.events;
+    this.buf.exposure[i] = smp.exposure;
+  };
+
+  P.writeSample = function (i) {
+    var model = this.model;
+    model.sweepEvents.forEach(function (e) {
+      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'event', e.verdict, e.text); }
+    });
+    this.store(i, this.sample(i, false));
+  };
+
+  // Fill the whole screen at once (on start and when the view changes), so
+  // a new view never starts blank.
+  P.prefill = function () {
+    for (var i = 0; i < N; i++) this.store(i, this.sample(i, true));
+  };
+
+  P.frame = function () {
+    this.acc += N / (this.sweep * 1000 / FRAME_MS);
+    while (this.acc >= 1) {
+      this.acc -= 1;
+      this.writeSample(this.cursor);
+      this.cursor += 1;
+      if (this.cursor >= N) {
+        this.cursor = 0;
+        this.model.machines.forEach(function (m) { m.expPrev = m.expTarget; m.expStart = 0; });
+        this.model.tick(0, N);
+      }
+    }
+    this.draw();
+  };
+
+  P.buildPath = function (arr, key) {
+    var c = this.cursor;
+    var map = key === 'health' ? function (v) { return 68 - v * 58; }
+      : key === 'events' ? function (v) { return 84 - v * 72; }
+      : function (v) { return 94 - v * 84; };
+    var d = { base: '', watch: '', act: '', good: '' };
+    var prev = null;
+    for (var i = 0; i < N; i++) {
+      var inGap = ((i - c + N) % N) < GAP;
+      var smp = arr[i];
+      if (inGap || !smp) { prev = null; continue; }
+      var y = map(smp.v).toFixed(1);
+      if (prev && prev.c === smp.c) d[smp.c] += ' L' + i + ' ' + y;
+      else if (prev) d[smp.c] += ' M' + (i - 1) + ' ' + prev.y + ' L' + i + ' ' + y;
+      else d[smp.c] += ' M' + i + ' ' + y;
+      prev = { c: smp.c, y: y };
+    }
+    return d;
+  };
+
+  P.draw = function () {
+    var self = this;
+    this.lanes.forEach(function (key) {
+      var L = self.dom.lanes[key];
+      var d = self.buildPath(self.buf[key], key);
+      ['base', 'good', 'watch', 'act'].forEach(function (c) { L.paths[c].setAttribute('d', d[c] || 'M0 -10'); });
+      L.cur.setAttribute('x1', self.cursor);
+      L.cur.setAttribute('x2', self.cursor);
+    });
+  };
+
+  // ---- statuses -------------------------------------------------------------
+  P.mStatus = function (m) {
+    if (!m.online) return 'act';
+    var now = Date.now(), W = this.windowMs(), worst = 'calm';
+    var log = this.model.log;
+    for (var j = 0; j < log.length; j++) {
+      var l = log[j];
+      if (now - l.t >= W) break;
+      if (l.m !== m.id || l.kind === 'health') continue;
+      if (l.verdict === 'act') return 'act';
+      if (l.verdict === 'watch') worst = 'watch';
+    }
+    if (worst === 'watch') return 'watch';
+    if (m.expTarget < m.expPrev - 0.01 || this.backOnline(m)) return 'good';
+    return 'calm';
+  };
+
+  // ---- building the page ----------------------------------------------------
+  P.build = function () {
+    var self = this, model = this.model, dom = this.dom = {};
+    var root = this.root;
+    root.textContent = '';
+    var wrap = h('div', 'monitor');
+
+    // Header: scope title, breadcrumbs, last update
+    var head = h('header', 'mon-head');
+    var left = h('div');
+    var h1 = h('h1');
+    dom.title = h('span');
+    dom.sub = h('span', 'sub');
+    h1.append(dom.title, ' ', dom.sub);
+    dom.crumbs = h('nav', 'crumbs');
+    dom.crumbs.setAttribute('aria-label', 'Where you are');
+    left.append(h1, dom.crumbs);
+    dom.updated = h('div', 'mon-meta mono');
+    head.append(left, dom.updated);
+
+    // Alarm banner
+    dom.banner = h('div', 'banner');
+    dom.banner.setAttribute('role', 'status');
+    dom.bannerLabel = h('span', 'banner-label');
+    dom.bannerText = h('span', 'banner-text');
+    dom.bannerGo = h('button', 'banner-go');
+    dom.bannerGo.type = 'button';
+    dom.bannerGo.addEventListener('click', function () {
+      if (dom.bannerGo.dataset.m) self.setView({ type: 'machine', id: dom.bannerGo.dataset.m });
+    });
+    dom.banner.append(dom.bannerLabel, dom.bannerText, dom.bannerGo);
+
+    // The monitor screen
+    var screen = h('section', 'screen');
+    screen.setAttribute('aria-label', 'Vital signs');
+    dom.lanes = {};
+    this.lanes.forEach(function (key) {
+      var def = LANE_DEFS[key];
+      var row = h('div', 'lane');
+      var lab = h('div', 'lane-label');
+      var nm = h('div', 'lane-name', def.name);
+      nm.style.color = def.color;
+      lab.append(nm, h('div', 'lane-desc', def.desc));
+      var tr = h('div', 'trace');
+      var svg = s('svg', { viewBox: '0 0 600 100', preserveAspectRatio: 'none', role: 'img' });
+      var cur = s('line', { x1: 0, x2: 0, y1: 0, y2: 100, 'class': 'cursor' });
+      svg.appendChild(cur);
+      var paths = {};
+      ['base', 'good', 'watch', 'act'].forEach(function (c) {
+        var p = s('path', { 'class': 'p-' + c, d: 'M0 -10' });
+        if (c === 'base') p.style.stroke = def.color;
+        paths[c] = p;
+        svg.appendChild(p);
+      });
+      tr.appendChild(svg);
+      var ro = h('div', 'readout');
+      var value = h('div', 'value');
+      var state = h('div', 'state');
+      ro.append(value, h('div', 'unit', def.unit), state);
+      row.append(lab, tr, ro);
+      screen.appendChild(row);
+      dom.lanes[key] = { svg: svg, cur: cur, paths: paths, value: value, state: state };
+    });
+    var legend = h('div', 'legend');
+    [['Normal', LANE_DEFS.events.color], ['Improving or back to normal', COLORS.good],
+     ['Keep an eye on it', COLORS.watch], ['Act now', COLORS.act]].forEach(function (x) {
+      var sp = h('span'); var i = h('i'); i.style.background = x[1]; sp.append(i, x[0]); legend.appendChild(sp);
+    });
+    legend.appendChild(h('span', 'note', 'One sweep across the screen = one ' + this.sweep + '-second update'));
+    screen.appendChild(legend);
+
+    // Machines, grouped
+    var bottom = h('div', 'bottom');
+    var mach = h('section', 'machines');
+    mach.setAttribute('aria-label', 'Machines');
+    var mh = h('div', 'sec-head');
+    mh.append(h('h2', null, 'Machines'), h('span', null, 'Pick a group or a machine to put it on the monitor'));
+    var groups = h('div', 'groups');
+    dom.groups = {};
+    dom.cards = {};
+    model.groups.forEach(function (g) {
+      var box = h('div', 'group');
+      var gh = h('button', 'group-head');
+      gh.type = 'button';
+      var gl = h('span');
+      gh.append(h('b', null, g.name), gl);
+      gh.addEventListener('click', function () { self.setView({ type: 'group', id: g.id }); });
+      box.appendChild(gh);
+      model.machines.filter(function (m) { return m.group === g.id; }).forEach(function (m) {
+        var c = h('button', 'card');
+        c.type = 'button';
+        var top = h('span', 'card-top');
+        var st = h('span', 'card-status');
+        var label = h('span');
+        st.append(h('span', 'dot'), label);
+        top.append(h('span', 'card-name', m.id), st);
+        var stats = h('span', 'card-stats');
+        c.append(top, h('span', 'card-role', m.role), stats);
+        c.addEventListener('click', function () { self.setView({ type: 'machine', id: m.id }); });
+        box.appendChild(c);
+        dom.cards[m.id] = { btn: c, status: st, label: label, stats: stats };
+      });
+      groups.appendChild(box);
+      dom.groups[g.id] = { box: box, label: gl };
+    });
+    mach.append(mh, groups);
+
+    // Recent activity + situations
+    var side = h('aside', 'side');
+    var act = h('section', 'panel');
+    act.setAttribute('aria-label', 'Recent activity');
+    act.appendChild(h('h2', null, 'Recent activity'));
+    dom.noActivity = h('p', null, 'Nothing yet in this view. New items appear as the trace draws them.');
+    act.appendChild(dom.noActivity);
+    dom.rows = [];
+    for (var r = 0; r < 8; r++) {
+      var row = h('button', 'row');
+      row.type = 'button';
+      var parts = { t: h('span', 't'), x: h('span', 'x'), m: h('span', 'm'), b: h('span', 'badge') };
+      row.append(parts.t, parts.x, parts.m, parts.b);
+      row.addEventListener('click', (function (rw) {
+        return function () { if (rw.dataset.m) self.setView({ type: 'machine', id: rw.dataset.m }); };
+      })(row));
+      act.appendChild(row);
+      dom.rows.push({ btn: row, parts: parts });
+    }
+    side.appendChild(act);
+
+    if (model.scenarios && model.scenarios.length) {
+      var sc = h('section', 'panel');
+      sc.setAttribute('aria-label', 'Try a situation');
+      sc.append(h('h2', null, 'Try a situation'),
+        h('p', null, 'Simulated data. Each situation shows up on the trace straight away.'));
+      dom.scen = {};
+      model.scenarios.forEach(function (x) {
+        var b = h('button', 'scen');
+        b.type = 'button';
+        b.append(h('b', null, x.label), h('span', null, x.desc));
+        b.addEventListener('click', function () { self.setScenario(x.id); });
+        sc.appendChild(b);
+        dom.scen[x.id] = b;
+      });
+      side.appendChild(sc);
+    }
+
+    bottom.append(mach, side);
+    wrap.append(head, dom.banner, screen, bottom);
+    root.appendChild(wrap);
+  };
+
+  P.renderCrumbs = function () {
+    var self = this, v = this.view, model = this.model, nav = this.dom.crumbs;
+    nav.textContent = '';
+    var ms = this.scopeMachines();
+    var grp = null;
+    if (v.type === 'group') grp = model.groups.filter(function (g) { return g.id === v.id; })[0];
+    if (v.type === 'machine') grp = model.groups.filter(function (g) { return g.id === ms[0].group; })[0];
+    var items = [{ label: 'All machines', view: { type: 'all' }, here: v.type === 'all' }];
+    if (grp) items.push({ label: grp.name, view: { type: 'group', id: grp.id }, here: v.type === 'group' });
+    if (v.type === 'machine') items.push({ label: ms[0].id, here: true });
+    items.forEach(function (it, n) {
+      if (n > 0) { var sp = h('span', 'sep', '›'); sp.setAttribute('aria-hidden', 'true'); nav.appendChild(sp); }
+      if (it.here) {
+        var cur = h('span', 'here', it.label); cur.setAttribute('aria-current', 'location'); nav.appendChild(cur);
+      } else {
+        var b = h('button', null, it.label); b.type = 'button';
+        b.addEventListener('click', function () { self.setView(it.view); });
+        nav.appendChild(b);
+      }
+    });
+    if (v.type === 'all') { this.dom.title.textContent = 'Whole network'; this.dom.sub.textContent = '· ' + ms.length + ' machines'; }
+    if (v.type === 'group') { this.dom.title.textContent = grp.name; this.dom.sub.textContent = '· ' + ms.length + (ms.length === 1 ? ' machine' : ' machines'); }
+    if (v.type === 'machine') { this.dom.title.textContent = ms[0].id; this.dom.sub.textContent = '· ' + ms[0].role; }
+  };
+
+  // ---- text panels ------------------------------------------------------------
+  P.updatePanels = function () {
+    var self = this, model = this.model, dom = this.dom;
+    var ms = this.scopeMachines();
+    var ids = {};
+    ms.forEach(function (m) { ids[m.id] = true; });
+    var now = Date.now(), W = this.windowMs();
+    var recent = model.log.filter(function (l) { return ids[l.m] && now - l.t < W && l.kind !== 'health'; });
+
+    dom.updated.textContent = 'Updated ' + timeText(model.lastUpdate) + ' · next in ' +
+      Math.max(0, Math.ceil((N - this.cursor) / (N / this.sweep))) + ' s';
+
+    // Lane readouts
+    var off = ms.filter(function (m) { return !m.online; });
+    var total = ms.length, rep = total - off.length;
+    var readouts = {};
+    var hState = 'calm', hLabel = 'Steady rhythm';
+    if (rep === 0) { hState = 'act'; hLabel = 'Flatline: not reporting'; }
+    else if (off.length) { hState = 'act'; hLabel = off.length === 1 ? off[0].id + ' not reporting' : off.length + ' not reporting'; }
+    else if (ms.some(function (m) { return self.backOnline(m); })) { hState = 'good'; hLabel = 'Back to normal'; }
+    readouts.health = { value: rep + '/' + total, state: hState, label: hLabel };
+
+    var evRecent = recent.filter(function (l) { return l.kind === 'event'; });
+    var eState = evRecent.some(function (l) { return l.verdict === 'act'; }) ? 'act'
+      : evRecent.some(function (l) { return l.verdict === 'watch'; }) ? 'watch' : 'calm';
+    var ev15 = model.log.filter(function (l) { return l.kind === 'event' && ids[l.m] && now - l.t < 900000; }).length;
+    readouts.events = { value: String(ev15), state: eState, label: { act: 'Act now', watch: 'Keep an eye on it', calm: 'Quiet' }[eState] };
+
+    var expTot = 0, trend = 0;
+    ms.forEach(function (m) { expTot += m.expTarget; trend += m.expTarget - m.expPrev; });
+    var xState = trend < -0.01 ? 'good' : (trend > 0.01 ? 'watch' : 'calm');
+    readouts.exposure = {
+      value: String(Math.round(expTot)), state: xState,
+      label: xState === 'good' ? 'Improving: ' + Math.round(-trend) + ' fixed'
+        : xState === 'watch' ? 'Rising: ' + Math.round(trend) + ' new' : 'Steady'
+    };
+
+    this.lanes.forEach(function (key) {
+      var L = dom.lanes[key], r = readouts[key];
+      L.value.textContent = r.value;
+      L.value.style.color = colorOf(r.state) || '';
+      L.state.textContent = r.label;
+      L.state.style.color = colorOf(r.state) || '';
+      L.svg.setAttribute('aria-label', LANE_DEFS[key].name.toLowerCase() + ' trace: ' + r.label);
+    });
+
+    // Alarm banner: the most recent, most serious thing in view
+    var alarms = [];
+    off.forEach(function (m) { alarms.push({ m: m.id, sev: 2, t: now, text: m.id + ' stopped reporting. Check the machine is switched on and connected.' }); });
+    recent.forEach(function (l) {
+      if (l.verdict === 'act') alarms.push({ m: l.m, sev: 2, t: l.t, text: l.m + ': ' + l.text });
+      else if (l.verdict === 'watch') alarms.push({ m: l.m, sev: 1, t: l.t, text: l.m + ': ' + l.text });
+    });
+    alarms.sort(function (a, b) { return b.sev - a.sev || b.t - a.t; });
+    var top = alarms[0];
+    if (!top) {
+      dom.banner.className = 'banner';
+      dom.bannerLabel.textContent = 'All clear';
+      dom.bannerText.textContent = 'Nothing in this view needs attention right now.';
+      dom.bannerGo.hidden = true;
+      dom.bannerGo.dataset.m = '';
+    } else {
+      var act = top.sev === 2;
+      dom.banner.className = 'banner ' + (act ? 'act pulse' : 'watch');
+      dom.bannerLabel.textContent = act ? 'Act now' : 'Keep an eye on it';
+      dom.bannerText.textContent = top.text;
+      var here = this.view.type === 'machine' && this.view.id === top.m;
+      dom.bannerGo.hidden = here;
+      dom.bannerGo.textContent = 'Show ' + top.m;
+      dom.bannerGo.dataset.m = top.m;
+    }
+
+    // Machine cards and groups
+    var groupText = { act: 'Act now', watch: 'Keep an eye on it', good: 'Improving', calm: 'Normal' };
+    var worstByGroup = {};
+    model.machines.forEach(function (m) {
+      var st = self.mStatus(m);
+      if (!worstByGroup[m.group] || ORDER[st] > ORDER[worstByGroup[m.group]]) worstByGroup[m.group] = st;
+      var c = dom.cards[m.id];
+      var sel = self.view.type === 'machine' && self.view.id === m.id;
+      c.btn.className = 'card' + (sel ? ' sel' : '') + (st === 'act' && !sel ? ' alarm' : '') + (st === 'act' ? ' pulse' : '');
+      c.label.textContent = st === 'act' ? (m.online ? 'Act now' : 'Not reporting')
+        : st === 'watch' ? 'Keep an eye on it'
+        : st === 'good' ? (self.backOnline(m) ? 'Back to normal' : 'Improving') : 'Normal';
+      c.status.style.color = colorOf(st) || LANE_DEFS.health.color;
+      var evc = model.log.filter(function (l) { return l.m === m.id && l.kind === 'event' && now - l.t < 900000; }).length;
+      c.stats.textContent = (m.online ? 'reporting' : 'silent') + ' · ' + evc + (evc === 1 ? ' event · ' : ' events · ') + Math.round(m.expTarget) + ' open';
+    });
+    model.groups.forEach(function (g) {
+      var G = dom.groups[g.id], st = worstByGroup[g.id] || 'calm';
+      G.box.className = 'group' + (self.view.type === 'group' && self.view.id === g.id ? ' sel' : '');
+      G.label.textContent = groupText[st];
+      G.label.style.color = colorOf(st) || '';
+    });
+
+    // Recent activity
+    var kindName = { event: 'Event', health: 'Health', exposure: 'Exposure' };
+    var items = model.log.filter(function (l) { return ids[l.m]; }).slice(0, dom.rows.length);
+    dom.noActivity.hidden = items.length > 0;
+    dom.rows.forEach(function (row, n) {
+      var l = items[n];
+      if (!l) { row.btn.hidden = true; row.btn.dataset.m = ''; return; }
+      row.btn.hidden = false;
+      row.btn.dataset.m = l.m;
+      var answer = l.verdict === 'act' ? 'Act now' : l.verdict === 'watch' ? 'Keep an eye on it'
+        : l.verdict === 'good' ? (l.kind === 'health' ? 'Back to normal' : 'Improving') : 'No action needed';
+      row.parts.t.textContent = timeText(l.t);
+      row.parts.x.textContent = l.text;
+      row.parts.m.textContent = l.m;
+      row.parts.b.textContent = kindName[l.kind] + ' – ' + answer;
+      row.parts.b.style.color = colorOf(l.verdict) || '';
+    });
+
+    // Situation buttons
+    if (dom.scen) {
+      Object.keys(dom.scen).forEach(function (id) {
+        dom.scen[id].setAttribute('aria-pressed', model.scenario === id ? 'true' : 'false');
+      });
+    }
+  };
+
+  // ---- actions --------------------------------------------------------------
+  P.setView = function (v) {
+    this.view = v;
+    this.prefill();
+    this.renderCrumbs();
+    this.draw();
+    this.updatePanels();
+  };
+
+  P.setScenario = function (id) {
+    this.model.setScenario(id);
+    this.model.tick(this.cursor, N);
+    this.updatePanels();
+  };
+
+  P.start = function () {
+    if (this.timers.length) return;
+    var self = this;
+    this.timers.push(setInterval(function () { self.frame(); }, FRAME_MS));
+    this.timers.push(setInterval(function () { self.updatePanels(); }, PANEL_MS));
+  };
+
+  P.stop = function () {
+    this.timers.forEach(clearInterval);
+    this.timers = [];
+  };
+
+  window.VitalMonitor = VitalMonitor;
+})();
