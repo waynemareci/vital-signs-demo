@@ -10,6 +10,9 @@ across the screen, one sweep per 15-second update:
 - **Health**: is monitoring working? One beat per check-in; a flat line when
   machines stop reporting.
 
+Live at **https://securityvitalsigns.mareci.com**
+(also https://vital-signs-demo.vercel.app).
+
 The page has two views, switched at the top:
 
 | View | Address | Data | Lines |
@@ -50,6 +53,9 @@ Then open http://localhost:8080 in a browser.
 4. Vercel gives the site an address ending in `.vercel.app`. Every later push
    to `main` redeploys it; pushes to other branches get their own preview
    address.
+5. Custom domain: in the project, add `securityvitalsigns.mareci.com`
+   (Connect an existing domain → Connect to an environment → Production) and
+   add the CNAME record Vercel shows at the DNS host for mareci.com (Directnic).
 
 ## Coming next
 
