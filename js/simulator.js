@@ -13,29 +13,36 @@
     'Software list refreshed', 'User signed out'];
 
   function Simulator() {
-    this.groups = [
-      { id: 'servers', name: 'Servers' },
-      { id: 'lab', name: 'Test lab' },
-      { id: 'office', name: 'Office' }
+    // Six clusters, 35 machines. Each cluster: id, name, machine name
+    // prefix, how many machines, and the kinds of machine in it.
+    var clusters = [
+      ['servers', 'Servers', 'Server', 3, ['Security server', 'File server', 'Windows server']],
+      ['lab', 'Test lab', 'Test PC', 5, ['Windows Server test machine', 'Windows 11 test machine', 'Windows 10 test machine']],
+      ['admin', 'Administration', 'Admin', 5, ['Windows 11 PC', 'Windows 11 laptop']],
+      ['front', 'Front office', 'Front office', 10, ['Windows 11 PC', 'Windows 10 PC', 'Check-in kiosk']],
+      ['billing', 'Billing', 'Billing', 5, ['Windows 11 PC', 'Windows 10 PC']],
+      ['back', 'Back office', 'Back office', 7, ['Windows 11 PC', 'Windows 10 PC', 'Windows 11 laptop']]
     ];
-    var base = [
-      ['Server 1', 'servers', 'Security server', 14],
-      ['Server 2', 'servers', 'Windows server', 22],
-      ['Test PC 1', 'lab', 'Windows Server test machine', 31],
-      ['Test PC 2', 'lab', 'Windows 11 test machine', 27],
-      ['Front desk PC', 'office', 'Windows 10 PC', 19]
-    ];
-    this.machines = base.map(function (b) {
-      return {
-        id: b[0], group: b[1], role: b[2], online: true, cameBackTick: -99,
-        expPrev: b[3], expTarget: b[3], expStart: 0
-      };
+    var self = this;
+    this.groups = [];
+    this.machines = [];
+    var n = 0;
+    clusters.forEach(function (c) {
+      self.groups.push({ id: c[0], name: c[1] });
+      for (var i = 1; i <= c[3]; i++) {
+        var exp = 8 + ((n * 7 + i * 3) % 24);   // a steady, varied starting count
+        self.machines.push({
+          id: c[2] + ' ' + i, group: c[0], role: c[4][(i - 1) % c[4].length],
+          online: true, cameBackTick: -99, expPrev: exp, expTarget: exp, expStart: 0
+        });
+        n += 1;
+      }
     });
     this.scenarios = [
       { id: 'quiet', label: 'Normal day', desc: 'Routine activity, every machine reporting.' },
       { id: 'logins', label: 'Password guessing', desc: 'Repeated failed sign-ins on Server 2, some from outside the network.' },
-      { id: 'offline', label: 'Machine goes silent', desc: 'Test PC 1 stops reporting.' },
-      { id: 'malware', label: 'Harmful program', desc: 'A known harmful program is found on Test PC 2.' },
+      { id: 'offline', label: 'Machine goes silent', desc: 'Front office 4 stops reporting.' },
+      { id: 'malware', label: 'Harmful program', desc: 'A known harmful program is found on Billing 2.' },
       { id: 'patch', label: 'Patch day', desc: 'Updates close open issues on every machine.' }
     ];
     this.scenario = 'quiet';
@@ -88,20 +95,21 @@
         target = Math.max(2, Math.round(cur * 0.8));
         var fixed = Math.round(cur - target);
         if (fixed >= 1) self.addLog(m.id, 'exposure', 'good', fixed + (fixed === 1 ? ' out-of-date program updated' : ' out-of-date programs updated'));
-      } else if (start === 0 && R() < 0.05) {
+      } else if (start === 0 && R() < 0.015) {
         target = Math.round(cur) + 1;
         self.addLog(m.id, 'exposure', 'watch', 'New scan found a weak setting');
       }
       m.expTarget = target;
       if (!m.online) return;
-      if (R() < 0.5) add(m.id, 3, 'none', routine());
-      if (R() < 0.15) add(m.id, 3, 'none', routine());
+      // Routine activity, kept sparse so 35 machines don't crowd the trace
+      if (R() < 0.18) add(m.id, 3, 'none', routine());
+      if (R() < 0.04) add(m.id, 3, 'none', routine());
       if (s === 'logins' && m.id === 'Server 2') {
         var n = 3 + Math.floor(R() * 4);
         for (var i = 0; i < n; i++) add(m.id, 5, 'watch', 'Failed sign-in (wrong password)');
         if (R() < 0.6) add(m.id, 10, 'act', 'Failed sign-ins from outside your network');
       }
-      if (s === 'malware' && m.id === 'Test PC 2') {
+      if (s === 'malware' && m.id === 'Billing 2') {
         if (!self.malwareFired) { add(m.id, 12, 'act', 'Known harmful program found'); self.malwareFired = true; }
         else if (R() < 0.5) add(m.id, 8, 'watch', 'Unusual PowerShell command');
       }
@@ -113,7 +121,7 @@
     this.scenario = id;
     this.malwareFired = false;
     this.machines.forEach(function (m) {
-      if (id === 'offline' && m.id === 'Test PC 1') {
+      if (id === 'offline' && m.id === 'Front office 4') {
         if (m.online) { m.online = false; self.addLog(m.id, 'health', 'act', 'Stopped reporting'); }
       } else if (!m.online) {
         m.online = true;

@@ -318,39 +318,53 @@
 
     // Machines, grouped
     var bottom = h('div', 'bottom');
+    // Clusters: one tile each at the top level. Selecting a cluster opens
+    // its machine cards underneath.
     var mach = h('section', 'machines');
-    mach.setAttribute('aria-label', 'Machines');
+    mach.setAttribute('aria-label', 'Clusters');
     var mh = h('div', 'sec-head');
-    mh.append(h('h2', null, 'Machines'), h('span', null, 'Pick a group or a machine to put it on the monitor'));
-    var groups = h('div', 'groups');
+    mh.append(h('h2', null, 'Clusters'), h('span', null, 'Pick a cluster to see its machines'));
+    var tiles = h('div', 'clusters');
     dom.groups = {};
-    dom.cards = {};
     model.groups.forEach(function (g) {
-      var box = h('div', 'group');
-      var gh = h('button', 'group-head');
-      gh.type = 'button';
-      var gl = h('span');
-      gh.append(h('b', null, g.name), gl);
-      gh.addEventListener('click', function () { self.setView({ type: 'group', id: g.id }); });
-      box.appendChild(gh);
-      model.machines.filter(function (m) { return m.group === g.id; }).forEach(function (m) {
-        var c = h('button', 'card');
-        c.type = 'button';
-        var top = h('span', 'card-top');
-        var st = h('span', 'card-status');
-        var label = h('span');
-        st.append(h('span', 'dot'), label);
-        top.append(h('span', 'card-name', m.id), st);
-        var stats = h('span', 'card-stats');
-        c.append(top, h('span', 'card-role', m.role), stats);
-        c.addEventListener('click', function () { self.setView({ type: 'machine', id: m.id }); });
-        box.appendChild(c);
-        dom.cards[m.id] = { btn: c, status: st, label: label, stats: stats };
-      });
-      groups.appendChild(box);
-      dom.groups[g.id] = { box: box, label: gl };
+      var count = model.machines.filter(function (m) { return m.group === g.id; }).length;
+      var t = h('button', 'cluster');
+      t.type = 'button';
+      var st = h('span', 'card-status');
+      var label = h('span');
+      st.append(h('span', 'dot'), label);
+      var stats = h('span', 'cluster-stats');
+      var stats2 = h('span', 'cluster-stats');
+      t.append(h('b', 'cluster-name', g.name), st, stats, stats2);
+      t.addEventListener('click', function () { self.setView({ type: 'group', id: g.id }); });
+      tiles.appendChild(t);
+      dom.groups[g.id] = { btn: t, status: st, label: label, stats: stats, stats2: stats2, count: count };
     });
-    mach.append(mh, groups);
+
+    var detail = h('div', 'detail');
+    var dh = h('div', 'sec-head');
+    dom.detailTitle = h('h2');
+    var close = h('button', 'link-btn', 'Back to all clusters');
+    close.type = 'button';
+    close.addEventListener('click', function () { self.setView({ type: 'all' }); });
+    dh.append(dom.detailTitle, close);
+    var cards = h('div', 'cards');
+    dom.cards = {};
+    model.machines.forEach(function (m) {
+      var c = h('button', 'card');
+      c.type = 'button';
+      var st = h('span', 'card-status');
+      var label = h('span');
+      st.append(h('span', 'dot'), label);
+      var stats = h('span', 'card-stats');
+      c.append(h('span', 'card-name', m.id), st, h('span', 'card-role', m.role), stats);
+      c.addEventListener('click', function () { self.setView({ type: 'machine', id: m.id }); });
+      cards.appendChild(c);
+      dom.cards[m.id] = { btn: c, status: st, label: label, stats: stats };
+    });
+    detail.append(dh, cards);
+    dom.detail = detail;
+    mach.append(mh, tiles, detail);
 
     // Recent activity: compact rows, two columns on wide screens
     var act = h('section', 'panel activity');
@@ -501,28 +515,52 @@
       dom.bannerGo.dataset.m = top.m;
     }
 
-    // Machine cards and groups
+    // Clusters and (for the selected cluster) machine cards
     var groupText = { act: 'Act now', watch: 'Keep an eye on it', good: 'Improving', calm: 'Normal' };
-    var worstByGroup = {};
+    var openGroup = this.view.type === 'all' ? null : ms[0].group;
+    var evCount = {};
+    model.log.forEach(function (l) {
+      if (l.kind === 'event' && now - l.t < 900000) evCount[l.m] = (evCount[l.m] || 0) + 1;
+    });
+    var agg = {};
+    model.groups.forEach(function (g) { agg[g.id] = { worst: 'calm', rep: 0, ev: 0, open: 0, counts: { act: 0, watch: 0, good: 0, calm: 0 } }; });
     model.machines.forEach(function (m) {
-      var st = self.mStatus(m);
-      if (!worstByGroup[m.group] || ORDER[st] > ORDER[worstByGroup[m.group]]) worstByGroup[m.group] = st;
+      var st = self.mStatus(m), a = agg[m.group];
+      if (ORDER[st] > ORDER[a.worst]) a.worst = st;
+      if (m.online) a.rep += 1;
+      a.counts[st] += 1;
+      a.ev += evCount[m.id] || 0;
+      a.open += Math.round(m.expTarget);
       var c = dom.cards[m.id];
+      var visible = m.group === openGroup;
+      c.btn.hidden = !visible;
+      if (!visible) return;
       var sel = self.view.type === 'machine' && self.view.id === m.id;
       c.btn.className = 'card' + (sel ? ' sel' : '') + (st === 'act' && !sel ? ' alarm' : '') + (st === 'act' ? ' pulse' : '');
       c.label.textContent = st === 'act' ? (m.online ? 'Act now' : 'Not reporting')
         : st === 'watch' ? 'Keep an eye on it'
         : st === 'good' ? (self.backOnline(m) ? 'Back to normal' : 'Improving') : 'Normal';
       c.status.style.color = colorOf(st) || LANE_DEFS.health.color;
-      var evc = model.log.filter(function (l) { return l.m === m.id && l.kind === 'event' && now - l.t < 900000; }).length;
-      c.stats.textContent = (m.online ? 'reporting' : 'silent') + ' · ' + evc + (evc === 1 ? ' event · ' : ' events · ') + Math.round(m.expTarget) + ' open';
+      var evc = evCount[m.id] || 0;
+      c.stats.textContent = evc + (evc === 1 ? ' event · ' : ' events · ') + Math.round(m.expTarget) + ' open';
     });
     model.groups.forEach(function (g) {
-      var G = dom.groups[g.id], st = worstByGroup[g.id] || 'calm';
-      G.box.className = 'group' + (self.view.type === 'group' && self.view.id === g.id ? ' sel' : '');
-      G.label.textContent = groupText[st];
-      G.label.style.color = colorOf(st) || '';
+      var G = dom.groups[g.id], a = agg[g.id], st = a.worst;
+      var total = G.count;
+      var open = g.id === openGroup;
+      G.btn.className = 'cluster' + (open ? ' sel' : '') + (st === 'act' ? ' alarm pulse' : '');
+      G.btn.setAttribute('aria-pressed', open ? 'true' : 'false');
+      // e.g. "Act now (2)" when two machines in the cluster need action
+      G.label.textContent = (st === 'act' || st === 'watch') && a.counts[st] > 1 ? groupText[st] + ' (' + a.counts[st] + ')' : groupText[st];
+      G.status.style.color = colorOf(st) || LANE_DEFS.health.color;
+      G.stats.textContent = total + ' machines · ' + (a.rep === total ? 'all reporting' : a.rep + ' reporting');
+      G.stats2.textContent = a.ev + (a.ev === 1 ? ' event · ' : ' events · ') + a.open + ' open';
     });
+    dom.detail.hidden = !openGroup;
+    if (openGroup) {
+      var og = model.groups.filter(function (g) { return g.id === openGroup; })[0];
+      dom.detailTitle.textContent = og.name + ' · ' + model.machines.filter(function (m) { return m.group === openGroup; }).length + ' machines';
+    }
 
     // Recent activity
     var kindName = { event: 'Event', health: 'Health', exposure: 'Exposure' };
