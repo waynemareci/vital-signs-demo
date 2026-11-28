@@ -69,11 +69,12 @@ Then open http://localhost:8080 in a browser.
    (Connect an existing domain → Connect to an environment → Production) and
    add the CNAME record Vercel shows at the DNS host for mareci.com (Directnic).
 
-## Coming next
+## Live data
 
-- `api/latest`: a small Vercel function that returns the newest lab summary
-  from Upstash Redis.
-- On the lab side, `demo_publisher.py` (in the wazuh_middleware repository)
-  sends a cleaned-up summary every 15 seconds. Only demo names, counts and
-  plain-language alert titles leave the lab: never IP addresses, user names,
-  file paths or passwords.
+`api/latest` returns the newest lab summary from Upstash Redis.
+`demo_publisher.py` (in the wazuh_middleware repository) sends it every 15
+seconds. Machine names follow the publisher's config: a name given in its
+"names" list, or otherwise the real agent name (`"unnamed": "real"`, the
+current setting). Only names, roles, counts, the plain diagnosis and
+plain-language alert titles leave the lab: never IP addresses, user names,
+file paths, commands or passwords.

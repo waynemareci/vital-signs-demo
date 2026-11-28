@@ -5,9 +5,10 @@ What `GET /api/latest` returns to the Live view, and what `demo_publisher.py`
 **snapshot** every 15 seconds; the site keeps the last 60 (15 minutes) so a new
 visitor sees a full trace and recent activity straight away.
 
-Everything in it has already been cleaned up on the lab side: demo names only,
-plain-language titles from the rule knowledge base, and never IP addresses,
-user names, file paths, passwords or Wazuh rule numbers.
+Everything in it has already been cleaned up on the lab side: machine names
+as set in the publisher's config, plain-language titles from the rule knowledge
+base, and never IP addresses, user names, file paths, commands, passwords or
+Wazuh rule numbers.
 
 ```json
 {
@@ -64,7 +65,7 @@ user names, file paths, passwords or Wazuh rule numbers.
 
 | Field | Meaning |
 |---|---|
-| `name` | Demo name, e.g. "Server 1" (set in the publisher's config) |
+| `name` | The machine's name: one given in the publisher's `"names"` list, otherwise its real agent name (with `"unnamed": "real"`, the current setting) or "Machine N" (`"numbered"`) |
 | `role` | Short description, e.g. "Windows Server" |
 | `online` | Is the machine reporting to Wazuh? Drives the Health line |
 | `open` | Open exposure issues (weak settings, out-of-date software) |
@@ -92,7 +93,7 @@ servers are marked critical).
 | Field | Meaning |
 |---|---|
 | `at` | When it happened (UTC) |
-| `machine` | Demo name of the machine |
+| `machine` | The machine's name, as in `machines` |
 | `kind` | `event`, `exposure` or `health` (the knowledge base's signal kind) |
 | `level` | Wazuh level 0–15; sets the spike height on the Events line |
 | `answer` | `none` (no action needed), `watch` (keep an eye on it), `act` (act now), or `good` (an exposure fixed) |
