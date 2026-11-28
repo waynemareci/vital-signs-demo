@@ -18,6 +18,15 @@
     return m.expPrev + (m.expTarget - m.expPrev) * k;
   }
 
+  // The diagnosis for a machine that isn't reporting: plain text only.
+  function cleanWhy(w) {
+    if (!w || typeof w !== 'object' || !w.cause) return null;
+    function list(a) { return Array.isArray(a) ? a.slice(0, 5).map(function (x) { return String(x).slice(0, 200); }) : []; }
+    return { cause: String(w.cause).slice(0, 100), detail: w.detail ? String(w.detail).slice(0, 400) : '',
+      steps: list(w.steps), checks: list(w.checks) };
+  }
+  function lastSeenOf(sm) { var t = Date.parse(sm.last_seen); return isNaN(t) ? null : t; }
+
   var ANSWERS = { none: 1, watch: 1, act: 1, good: 1 };
   var KINDS = { event: 1, exposure: 1, health: 1 };
 
@@ -83,7 +92,8 @@
         var open = Number(sm.open) || 0;
         return {
           id: String(sm.name), group: '', role: String(sm.role || ''), online: !!sm.online,
-          cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0
+          cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0,
+          lastSeen: lastSeenOf(sm), why: cleanWhy(sm.why)
         };
       });
       snaps.forEach(function (s) {
@@ -101,7 +111,8 @@
         if (!self.machines.some(function (m) { return m.id === String(sm.name); })) {
           var open = Number(sm.open) || 0;
           self.machines.push({ id: String(sm.name), group: '', role: String(sm.role || ''), online: !!sm.online,
-            cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0 });
+            cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0,
+            lastSeen: lastSeenOf(sm), why: cleanWhy(sm.why) });
         }
       });
     }
@@ -138,6 +149,8 @@
         self.addLog(m.id, 'health', 'good', 'Reporting again', Date.parse(latest.at));
       }
       m.online = online;
+      m.lastSeen = lastSeenOf(sm);
+      m.why = cleanWhy(sm.why);
       if (sm.role) m.role = String(sm.role);
       m.expTarget = Number(sm.open) || 0;
     });

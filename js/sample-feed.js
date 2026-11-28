@@ -43,7 +43,7 @@
     this.machines.forEach(function (m) {
       // Occasionally a test machine stops reporting for about a minute.
       if (m.downFor > 0) { m.downFor -= 1; if (m.downFor === 0) m.online = true; }
-      else if (/^Test PC/.test(m.name) && R() < 0.004) { m.online = false; m.downFor = 4; }
+      else if (/^Test PC/.test(m.name) && R() < 0.004) { m.online = false; m.downFor = 4; m.downAt = at; }
       if (!m.online) return;
       var pool = m.name === 'Server 1' ? ROUTINE.linux : ROUTINE.windows;
       if (R() < 0.35) { var r = pool[Math.floor(R() * pool.length)]; item(m, 'event', r[1], 'none', r[0]); }
@@ -57,7 +57,21 @@
     this.snapshots.push({
       seq: this.seq,
       at: new Date(at).toISOString(),
-      machines: this.machines.map(function (m) { return { name: m.name, role: m.role, online: m.online, open: m.open }; }),
+      machines: this.machines.map(function (m) {
+        var out = { name: m.name, role: m.role, online: m.online, open: m.open };
+        if (!m.online) {
+          out.last_seen = new Date(m.downAt || at).toISOString();
+          out.why = {
+            cause: 'Probably off, restarting, or stuck',
+            detail: 'The virtual machine went quiet without saying goodbye. Lab machines usually do that when they’re powered off, restarting, or frozen.',
+            steps: ['Check its power state in the ESXi Host Client; power it on if it’s off.',
+              'If it’s on, open its console to see whether it’s stuck or installing updates.',
+              'If it’s running normally, restart its Wazuh agent.'],
+            checks: ['It went quiet without a ‘stopping’ message.']
+          };
+        }
+        return out;
+      }),
       items: items
     });
     if (this.snapshots.length > 60) this.snapshots.shift();

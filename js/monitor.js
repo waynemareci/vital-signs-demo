@@ -60,6 +60,31 @@
     return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   }
 
+  function shortTime(t) {
+    var d = new Date(t), now = new Date();
+    var opts = { hour: 'numeric', minute: '2-digit' };
+    if (d.toDateString() !== now.toDateString()) opts.weekday = 'short';
+    return d.toLocaleString([], opts);
+  }
+  function agoText(t) {
+    var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+    if (m < 1) return 'just now';
+    if (m < 60) return m + ' min ago';
+    var hr = Math.floor(m / 60); m = m % 60;
+    if (hr < 24) return hr + ' h' + (m ? ' ' + m + ' min' : '') + ' ago';
+    var d = Math.floor(hr / 24); hr = hr % 24;
+    return d + (d === 1 ? ' day' : ' days') + (hr ? ' ' + hr + ' h' : '') + ' ago';
+  }
+  function lowerFirst(x) { return x ? x.charAt(0).toLowerCase() + x.slice(1) : x; }
+  // Fill a list only when its items change, so it doesn't flicker.
+  function setList(el, items) {
+    var key = JSON.stringify(items || []);
+    if (el._key === key) return;
+    el._key = key;
+    el.textContent = '';
+    (items || []).forEach(function (t) { el.appendChild(h('li', null, t)); });
+  }
+
   function hash(n) { var x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
   function ecg(p) {
@@ -279,6 +304,29 @@
     });
     dom.banner.append(dom.bannerLabel, dom.bannerText, dom.bannerGo);
 
+    // "Why isn't it reporting?" - shown when one machine is on the monitor
+    // and it isn't reporting. Filled from the machine's diagnosis (live
+    // data) or pretend data (mockup).
+    dom.why = h('section', 'why');
+    dom.why.setAttribute('aria-live', 'polite');
+    dom.why.hidden = true;
+    var wh = h('div', 'why-head');
+    dom.whyTitle = h('h2');
+    wh.appendChild(dom.whyTitle);
+    if (model.simulated) wh.appendChild(h('span', 'why-sim', 'Simulated diagnosis'));
+    dom.whyLast = h('p', 'why-last');
+    dom.whyCause = h('p', 'why-cause');
+    dom.whyDetail = h('p', 'why-detail');
+    var cols = h('div', 'why-cols');
+    var c1 = h('div'), c2 = h('div');
+    dom.whySteps = h('ol');
+    dom.whyChecks = h('ul');
+    dom.whyChecksBox = c2;
+    c1.append(h('h3', null, 'What to try'), dom.whySteps);
+    c2.append(h('h3', null, 'What the monitor checked'), dom.whyChecks);
+    cols.append(c1, c2);
+    dom.why.append(wh, dom.whyLast, dom.whyCause, dom.whyDetail, cols);
+
     // The monitor screen
     var screen = h('section', 'screen');
     screen.setAttribute('aria-label', 'Vital signs');
@@ -326,7 +374,7 @@
     mach.setAttribute('aria-label', this.flat ? 'Machines' : 'Clusters');
     var mh = h('div', 'sec-head');
     mh.append(h('h2', null, this.flat ? 'Machines' : 'Clusters'),
-      h('span', null, this.flat ? 'Pick a machine to put it on the monitor' : 'Pick a cluster to see its machines'));
+      h('span', null, this.flat ? 'Pick a machine to put it on the monitor, or to see why it isn’t reporting' : 'Pick a cluster to see its machines'));
     var tiles = h('div', 'clusters');
     dom.groups = {};
     model.groups.forEach(function (g) {
@@ -419,7 +467,7 @@
     bottom.append(mach, act);
     wrap.appendChild(head);
     if (situations) wrap.appendChild(situations);
-    wrap.append(dom.banner, screen, bottom);
+    wrap.append(dom.banner, dom.why, screen, bottom);
     root.appendChild(wrap);
   };
 
@@ -496,7 +544,11 @@
 
     // Alarm banner: the most recent, most serious thing in view
     var alarms = [];
-    off.forEach(function (m) { alarms.push({ m: m.id, sev: 2, t: now, text: m.id + ' stopped reporting. Check the machine is switched on and connected.' }); });
+    off.forEach(function (m) {
+      var cause = m.why && m.why.cause;
+      alarms.push({ m: m.id, sev: 2, t: now, text: m.id + ' stopped reporting' +
+        (cause ? ': ' + lowerFirst(cause) + '.' : '. Check the machine is switched on and connected.') });
+    });
     recent.forEach(function (l) {
       if (l.verdict === 'act') alarms.push({ m: l.m, sev: 2, t: l.t, text: l.m + ': ' + l.text });
       else if (l.verdict === 'watch') alarms.push({ m: l.m, sev: 1, t: l.t, text: l.m + ': ' + l.text });
@@ -518,6 +570,25 @@
       dom.bannerGo.hidden = here;
       dom.bannerGo.textContent = 'Show ' + top.m;
       dom.bannerGo.dataset.m = top.m;
+    }
+
+    // Why isn't it reporting?
+    var one = this.view.type === 'machine' ? ms[0] : null;
+    if (one && !one.online) {
+      var why = one.why || {};
+      dom.why.hidden = false;
+      dom.whyTitle.textContent = 'Why isn’t ' + one.id + ' reporting?';
+      dom.whyLast.textContent = one.lastSeen
+        ? 'Last heard from ' + shortTime(one.lastSeen) + ' · ' + agoText(one.lastSeen)
+        : 'Last check-in time not known';
+      dom.whyCause.textContent = 'Most likely: ' + (why.cause || 'not known yet');
+      dom.whyDetail.textContent = why.detail || 'The monitor has no more detail about this machine yet.';
+      setList(dom.whySteps, (why.steps && why.steps.length) ? why.steps
+        : ['Check the machine is switched on and connected.', 'If it is, restart its Wazuh agent.']);
+      setList(dom.whyChecks, why.checks || []);
+      dom.whyChecksBox.hidden = !(why.checks && why.checks.length);
+    } else {
+      dom.why.hidden = true;
     }
 
     // Clusters and (for the selected cluster) machine cards
@@ -548,7 +619,12 @@
         : st === 'good' ? (self.backOnline(m) ? 'Back to normal' : 'Improving') : 'Normal';
       c.status.style.color = colorOf(st) || LANE_DEFS.health.color;
       var evc = evCount[m.id] || 0;
-      c.stats.textContent = evc + (evc === 1 ? ' event · ' : ' events · ') + Math.round(m.expTarget) + ' open';
+      if (!m.online && (m.lastSeen || m.why)) {
+        c.stats.textContent = (m.lastSeen ? 'Last heard ' + agoText(m.lastSeen) : '') +
+          (m.lastSeen && m.why && m.why.cause ? ' · ' : '') + (m.why && m.why.cause ? m.why.cause : '');
+      } else {
+        c.stats.textContent = evc + (evc === 1 ? ' event · ' : ' events · ') + Math.round(m.expTarget) + ' open';
+      }
     });
     model.groups.forEach(function (g) {
       var G = dom.groups[g.id], a = agg[g.id], st = a.worst;

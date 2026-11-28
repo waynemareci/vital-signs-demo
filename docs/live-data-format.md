@@ -18,7 +18,13 @@ user names, file paths, passwords or Wazuh rule numbers.
       "seq": 1042,
       "at": "2026-11-26T11:12:15Z",
       "machines": [
-        { "name": "Server 1", "role": "Security server", "online": true, "open": 14 }
+        { "name": "Server 1", "role": "Security server", "online": true, "open": 14 },
+        { "name": "Laptop 1", "role": "Windows 10 laptop", "online": false, "open": 9,
+          "last_seen": "2026-11-26T07:05:00Z",
+          "why": { "cause": "Looks asleep or switched off",
+                   "detail": "The laptop went quiet without saying goodbye, and the network can't see it either.",
+                   "steps": ["Wake the laptop or switch it on.", "Check it's connected to the internet."],
+                   "checks": ["It went quiet without a 'stopping' message."] } }
       ],
       "items": [
         {
@@ -62,6 +68,22 @@ user names, file paths, passwords or Wazuh rule numbers.
 | `role` | Short description, e.g. "Windows Server" |
 | `online` | Is the machine reporting to Wazuh? Drives the Health line |
 | `open` | Open exposure issues (weak settings, out-of-date software) |
+| `last_seen` | Only when not reporting: when it last checked in (UTC) |
+| `why` | Only when not reporting: the lab's diagnosis (below) |
+
+**Why** (a machine that isn't reporting; fixed wording from the middleware's
+`machine_health.py`, never text from the machine itself)
+
+| Field | Meaning |
+|---|---|
+| `cause` | Most likely cause, e.g. "Looks asleep or switched off" |
+| `detail` | One or two sentences on why the monitor thinks so |
+| `steps` | What to try, in plain words (at most 5) |
+| `checks` | What the monitor checked by itself (at most 5) |
+
+Clicking a machine that isn't reporting puts it on the monitor and opens a
+"Why isn't it reporting?" panel with these. The Mockup has pretend versions
+(the "Machine goes silent" and "Laptop asleep" situations).
 
 **Item**
 

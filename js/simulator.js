@@ -9,6 +9,33 @@
 (function () {
   'use strict';
 
+  // Pretend diagnoses for the "goes silent" situations, in the same words
+  // the real monitor uses (machine_health.py in the middleware).
+  var SILENT = {
+    offline: {
+      id: 'Front office 4', minutesAgo: 12,
+      why: {
+        cause: 'The Wazuh agent has stopped working',
+        detail: 'The PC is on and reachable, but its Wazuh agent has gone quiet. The agent may have crashed or be stuck.',
+        steps: ['Restart the Wazuh agent on the machine.', 'If it stops again, read the agent’s log on the machine.'],
+        checks: ['Last check-in: 12 min ago.', 'It went quiet without a ‘stopping’ message.',
+          'Its network link to the office can still see it.', 'Tried to reach it just now: it answered.']
+      }
+    },
+    asleep: {
+      id: 'Admin 2', minutesAgo: 40,
+      why: {
+        cause: 'Looks asleep or switched off',
+        detail: 'The laptop went quiet without saying goodbye, and the network can’t see it either. That’s what sleep, a closed lid, a power cut or a lost internet connection look like.',
+        steps: ['Wake the laptop or switch it on.', 'Check it’s connected to the internet.',
+          'It should report again within a couple of minutes, with no other action.'],
+        checks: ['Last check-in: 40 min ago.', 'It went quiet without a ‘stopping’ message.',
+          'Its network link to the office can’t see it either.', 'Tried to reach it just now: no answer.',
+          'Waited 15 minutes before raising it, because laptops often sleep.']
+      }
+    }
+  };
+
   var ROUTINE = ['Routine sign-in', 'Windows service started', 'Scheduled task ran',
     'Software list refreshed', 'User signed out'];
 
@@ -38,10 +65,12 @@
         n += 1;
       }
     });
+    this.simulated = true;
     this.scenarios = [
       { id: 'quiet', label: 'Normal day', desc: 'Routine activity, every machine reporting.' },
       { id: 'logins', label: 'Password guessing', desc: 'Repeated failed sign-ins on Server 2, some from outside the network.' },
-      { id: 'offline', label: 'Machine goes silent', desc: 'Front office 4 stops reporting.' },
+      { id: 'offline', label: 'Machine goes silent', desc: 'Front office 4 stops reporting. Open its card to see why.' },
+      { id: 'asleep', label: 'Laptop asleep', desc: 'Admin 2, a laptop, goes quiet. Open its card to see why.' },
       { id: 'malware', label: 'Harmful program', desc: 'A known harmful program is found on Billing 2.' },
       { id: 'patch', label: 'Patch day', desc: 'Updates close open issues on every machine.' }
     ];
@@ -120,11 +149,19 @@
     var self = this;
     this.scenario = id;
     this.malwareFired = false;
+    var silent = SILENT[id];
     this.machines.forEach(function (m) {
-      if (id === 'offline' && m.id === 'Front office 4') {
-        if (m.online) { m.online = false; self.addLog(m.id, 'health', 'act', 'Stopped reporting'); }
+      if (silent && m.id === silent.id) {
+        if (m.online) {
+          m.online = false;
+          m.lastSeen = Date.now() - silent.minutesAgo * 60000;
+          m.why = silent.why;
+          self.addLog(m.id, 'health', 'act', 'Stopped reporting');
+        }
       } else if (!m.online) {
         m.online = true;
+        m.why = null;
+        m.lastSeen = null;
         m.cameBackTick = self.tickNo + 1;
         self.addLog(m.id, 'health', 'good', 'Reporting again');
       }

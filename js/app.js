@@ -81,7 +81,7 @@
         '. The monitor shows the last data received.');
     } else {
       setMode('mode-live', 'Live', 'Real data from our test lab, updated every ' + m.interval +
-        ' seconds, about one update behind real time. Machine names are replaced with demo names.');
+        ' seconds, about one update behind real time. Pick a machine that isn’t reporting to see why.');
     }
   }
 

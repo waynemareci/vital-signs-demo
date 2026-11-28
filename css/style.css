@@ -77,6 +77,19 @@ a:hover { color: #F0CF7E; }
 .banner.act .banner-go { border-color: var(--act); }
 .banner.watch .banner-go { border-color: var(--watch); }
 
+/* Why isn't it reporting? */
+.why { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; border-radius: 12px; border: 1px solid var(--act); background: var(--panel); }
+.why-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.why h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.why-sim { font-size: 12px; color: var(--accent); border: 1px dashed var(--accent); border-radius: 999px; padding: 2px 10px; }
+.why-last { margin: 0; font-family: var(--mono); font-size: 13px; color: var(--muted); }
+.why-cause { margin: 4px 0 0; font-size: 16px; font-weight: 700; color: var(--act); }
+.why-detail { margin: 0; font-size: 14px; line-height: 1.5; max-width: 860px; }
+.why-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 28px; margin-top: 6px; }
+.why h3 { margin: 4px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+.why ol, .why ul { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.why ul { color: var(--muted); }
+
 .screen { background: var(--screen); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
 .lane { display: flex; flex-wrap: wrap; align-items: stretch; border-bottom: 1px solid var(--line); }
 .lane-label { flex: 0 0 150px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
