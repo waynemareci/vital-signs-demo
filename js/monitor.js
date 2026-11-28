@@ -151,15 +151,18 @@
     // stopped reporting; a flat line when none report.
     var total = ms.length;
     var rep = ms.filter(function (m) { return m.online; }).length;
+    // Red only when a critical machine is silent; amber when the silent
+    // ones are machines that may simply be asleep or switched off.
+    var critOff = ms.some(function (m) { return !m.online && m.critical; });
     var hs;
     if (rep === 0) {
-      hs = { v: nz() * 0.5, c: 'act' };
+      hs = { v: nz() * 0.5, c: critOff ? 'act' : 'watch' };
     } else {
       var frac = (total - rep) / total;
       var k = Math.floor(i / 40);
       var dropped = frac > 0 && hash(k * 7 + model.tickNo * 131) < frac;
       var back = ms.some(function (m) { return self.backOnline(m); });
-      hs = { v: (dropped ? 0 : ecg(i % 40)) + nz(), c: frac > 0 ? 'watch' : (back ? 'good' : 'base') };
+      hs = { v: (dropped ? 0 : ecg(i % 40)) + nz(), c: frac > 0 ? (critOff ? 'act' : 'watch') : (back ? 'good' : 'base') };
     }
 
     // Events: a spike per alert; height = Wazuh level, colour = answer.
@@ -257,7 +260,7 @@
 
   // ---- statuses -------------------------------------------------------------
   P.mStatus = function (m) {
-    if (!m.online) return 'act';
+    if (!m.online) return m.critical ? 'act' : 'watch';
     var now = Date.now(), W = this.windowMs(), worst = 'calm';
     var log = this.model.log;
     for (var j = 0; j < log.length; j++) {
@@ -313,6 +316,8 @@
     var wh = h('div', 'why-head');
     dom.whyTitle = h('h2');
     wh.appendChild(dom.whyTitle);
+    dom.whyCrit = h('span', 'why-crit', 'Critical machine');
+    wh.appendChild(dom.whyCrit);
     if (model.simulated) wh.appendChild(h('span', 'why-sim', 'Simulated diagnosis'));
     dom.whyLast = h('p', 'why-last');
     dom.whyCause = h('p', 'why-cause');
@@ -513,8 +518,9 @@
     var total = ms.length, rep = total - off.length;
     var readouts = {};
     var hState = 'calm', hLabel = 'Steady rhythm';
-    if (rep === 0) { hState = 'act'; hLabel = 'Flatline: not reporting'; }
-    else if (off.length) { hState = 'act'; hLabel = off.length === 1 ? off[0].id + ' not reporting' : off.length + ' not reporting'; }
+    var critOff = off.some(function (m) { return m.critical; });
+    if (rep === 0) { hState = critOff ? 'act' : 'watch'; hLabel = 'Flatline: not reporting'; }
+    else if (off.length) { hState = critOff ? 'act' : 'watch'; hLabel = off.length === 1 ? off[0].id + ' not reporting' : off.length + ' not reporting'; }
     else if (ms.some(function (m) { return self.backOnline(m); })) { hState = 'good'; hLabel = 'Back to normal'; }
     readouts.health = { value: rep + '/' + total, state: hState, label: hLabel };
 
@@ -546,7 +552,7 @@
     var alarms = [];
     off.forEach(function (m) {
       var cause = m.why && m.why.cause;
-      alarms.push({ m: m.id, sev: 2, t: now, text: m.id + ' stopped reporting' +
+      alarms.push({ m: m.id, sev: m.critical ? 2 : 1, t: now, text: (m.critical ? 'Critical machine ' : '') + m.id + ' stopped reporting' +
         (cause ? ': ' + lowerFirst(cause) + '.' : '. Check the machine is switched on and connected.') });
     });
     recent.forEach(function (l) {
@@ -577,6 +583,8 @@
     if (one && !one.online) {
       var why = one.why || {};
       dom.why.hidden = false;
+      dom.why.className = 'why' + (one.critical ? '' : ' calm');
+      dom.whyCrit.hidden = !one.critical;
       dom.whyTitle.textContent = 'Why isn’t ' + one.id + ' reporting?';
       dom.whyLast.textContent = one.lastSeen
         ? 'Last heard from ' + shortTime(one.lastSeen) + ' · ' + agoText(one.lastSeen)
@@ -614,7 +622,8 @@
       if (!visible) return;
       var sel = self.view.type === 'machine' && self.view.id === m.id;
       c.btn.className = 'card' + (sel ? ' sel' : '') + (st === 'act' && !sel ? ' alarm' : '') + (st === 'act' ? ' pulse' : '');
-      c.label.textContent = st === 'act' ? (m.online ? 'Act now' : 'Not reporting')
+      c.label.textContent = !m.online ? (m.critical ? 'Critical: not reporting' : 'Not reporting')
+        : st === 'act' ? 'Act now'
         : st === 'watch' ? 'Keep an eye on it'
         : st === 'good' ? (self.backOnline(m) ? 'Back to normal' : 'Improving') : 'Normal';
       c.status.style.color = colorOf(st) || LANE_DEFS.health.color;

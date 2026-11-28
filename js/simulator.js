@@ -13,13 +13,15 @@
   // the real monitor uses (machine_health.py in the middleware).
   var SILENT = {
     offline: {
-      id: 'Front office 4', minutesAgo: 12,
+      id: 'Server 3', minutesAgo: 2,
       why: {
-        cause: 'The Wazuh agent has stopped working',
-        detail: 'The PC is on and reachable, but its Wazuh agent has gone quiet. The agent may have crashed or be stuck.',
-        steps: ['Restart the Wazuh agent on the machine.', 'If it stops again, read the agent’s log on the machine.'],
-        checks: ['Last check-in: 12 min ago.', 'It went quiet without a ‘stopping’ message.',
-          'Its network link to the office can still see it.', 'Tried to reach it just now: it answered.']
+        cause: 'Probably off, restarting, or stuck',
+        detail: 'The server went quiet without saying goodbye. Servers usually do that when they’re powered off, restarting, or frozen. It’s marked critical, so this needs attention now.',
+        steps: ['Check its power state; power it on if it’s off.',
+          'If it’s on, open its console to see whether it’s stuck or installing updates.',
+          'If it’s running normally, restart its Wazuh agent.'],
+        checks: ['Last check-in: 2 min ago.', 'It went quiet without a ‘stopping’ message.',
+          'Raised at once, without waiting, because it’s marked critical.']
       }
     },
     asleep: {
@@ -59,7 +61,7 @@
       for (var i = 1; i <= c[3]; i++) {
         var exp = 8 + ((n * 7 + i * 3) % 24);   // a steady, varied starting count
         self.machines.push({
-          id: c[2] + ' ' + i, group: c[0], role: c[4][(i - 1) % c[4].length],
+          id: c[2] + ' ' + i, group: c[0], role: c[4][(i - 1) % c[4].length], critical: c[0] === 'servers',
           online: true, cameBackTick: -99, expPrev: exp, expTarget: exp, expStart: 0
         });
         n += 1;
@@ -69,7 +71,7 @@
     this.scenarios = [
       { id: 'quiet', label: 'Normal day', desc: 'Routine activity, every machine reporting.' },
       { id: 'logins', label: 'Password guessing', desc: 'Repeated failed sign-ins on Server 2, some from outside the network.' },
-      { id: 'offline', label: 'Machine goes silent', desc: 'Front office 4 stops reporting. Open its card to see why.' },
+      { id: 'offline', label: 'Server goes silent', desc: 'Server 3, marked critical, stops reporting. Open its card to see why.' },
       { id: 'asleep', label: 'Laptop asleep', desc: 'Admin 2, a laptop, goes quiet. Open its card to see why.' },
       { id: 'malware', label: 'Harmful program', desc: 'A known harmful program is found on Billing 2.' },
       { id: 'patch', label: 'Patch day', desc: 'Updates close open issues on every machine.' }
@@ -156,7 +158,7 @@
           m.online = false;
           m.lastSeen = Date.now() - silent.minutesAgo * 60000;
           m.why = silent.why;
-          self.addLog(m.id, 'health', 'act', 'Stopped reporting');
+          self.addLog(m.id, 'health', m.critical ? 'act' : 'watch', 'Stopped reporting');
         }
       } else if (!m.online) {
         m.online = true;

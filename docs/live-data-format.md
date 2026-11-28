@@ -68,6 +68,7 @@ user names, file paths, passwords or Wazuh rule numbers.
 | `role` | Short description, e.g. "Windows Server" |
 | `online` | Is the machine reporting to Wazuh? Drives the Health line |
 | `open` | Open exposure issues (weak settings, out-of-date software) |
+| `critical` | Present and true for machines that must always report. Silent critical machines show red; any other silent machine is assumed asleep or off and shows amber |
 | `last_seen` | Only when not reporting: when it last checked in (UTC) |
 | `why` | Only when not reporting: the lab's diagnosis (below) |
 
@@ -83,7 +84,8 @@ user names, file paths, passwords or Wazuh rule numbers.
 
 Clicking a machine that isn't reporting puts it on the monitor and opens a
 "Why isn't it reporting?" panel with these. The Mockup has pretend versions
-(the "Machine goes silent" and "Laptop asleep" situations).
+(the "Server goes silent" and "Laptop asleep" situations; the Mockup's
+servers are marked critical).
 
 **Item**
 

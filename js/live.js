@@ -93,7 +93,7 @@
         return {
           id: String(sm.name), group: '', role: String(sm.role || ''), online: !!sm.online,
           cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0,
-          lastSeen: lastSeenOf(sm), why: cleanWhy(sm.why)
+          lastSeen: lastSeenOf(sm), why: cleanWhy(sm.why), critical: !!sm.critical
         };
       });
       snaps.forEach(function (s) {
@@ -112,7 +112,7 @@
           var open = Number(sm.open) || 0;
           self.machines.push({ id: String(sm.name), group: '', role: String(sm.role || ''), online: !!sm.online,
             cameBackTick: -99, expPrev: open, expTarget: open, expStart: 0,
-            lastSeen: lastSeenOf(sm), why: cleanWhy(sm.why) });
+            lastSeen: lastSeenOf(sm), why: cleanWhy(sm.why), critical: !!sm.critical });
         }
       });
     }
@@ -143,7 +143,7 @@
       var m = byName[String(sm.name)];
       if (!m) return;
       var online = !!sm.online;
-      if (m.online && !online) self.addLog(m.id, 'health', 'act', 'Stopped reporting', Date.parse(latest.at));
+      if (m.online && !online) self.addLog(m.id, 'health', sm.critical ? 'act' : 'watch', 'Stopped reporting', Date.parse(latest.at));
       if (!m.online && online) {
         m.cameBackTick = self.tickNo;
         self.addLog(m.id, 'health', 'good', 'Reporting again', Date.parse(latest.at));
@@ -151,6 +151,7 @@
       m.online = online;
       m.lastSeen = lastSeenOf(sm);
       m.why = cleanWhy(sm.why);
+      m.critical = !!sm.critical;
       if (sm.role) m.role = String(sm.role);
       m.expTarget = Number(sm.open) || 0;
     });
