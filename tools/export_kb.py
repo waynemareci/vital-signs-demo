@@ -34,7 +34,7 @@ REWORD = [
     (r"security tools such as Arctic Wolf's agent", "other security tools' agents"),
     (r"\b\d{1,3}(\.\d{1,3}){3}\b", "a known address"),
 ]
-NOT_PUBLIC = re.compile(r"\d{1,3}(\.\d{1,3}){3}|developer|Arctic|Justin|wayne|admin1|wazuhlab|win-121",
+NOT_PUBLIC = re.compile(r"\d{1,3}(\.\d{1,3}){3}|\b(developer|Arctic|Justin|wayne|waynem|admin1|wazuhlab|win-121)\b",
                         re.IGNORECASE)
 
 

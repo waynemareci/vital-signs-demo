@@ -85,6 +85,45 @@ window.KB_DEMO = [
   "reviewed": false
  },
  {
+  "rule": "504",
+  "level": 3,
+  "kind": "health",
+  "answer": "watch",
+  "title": "Monitoring lost contact with the machine",
+  "meaning": "The Wazuh server stopped hearing from this machine's agent. The machine may be off, asleep, offline or stuck - the 'Why isn't it reporting?' panel gives the likely cause and what to try.",
+  "harmless": [
+   "The machine was shut down, went to sleep or lost its network connection."
+  ],
+  "check": [
+   "The machine's 'Why isn't it reporting?' panel."
+  ],
+  "todo": [
+   "Follow the steps there; it reports again by itself once it's back."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "550",
+  "level": 7,
+  "kind": "event",
+  "answer": "watch",
+  "title": "A watched file changed",
+  "meaning": "Wazuh keeps fingerprints of important system files and noticed one has changed. Updates do this; so does tampering.",
+  "harmless": [
+   "Software updates or a configuration change you made."
+  ],
+  "check": [
+   "Which file (in the alert), and whether updates or changes were made at that time."
+  ],
+  "todo": [
+   "Nothing for updates or your own changes.",
+   "For a file nobody changed, find out what did."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
   "rule": "594",
   "level": 5,
   "kind": "event",
@@ -211,6 +250,89 @@ window.KB_DEMO = [
   "reviewed": false
  },
  {
+  "rule": "2502",
+  "level": 10,
+  "kind": "event",
+  "answer": "watch",
+  "title": "Several wrong passwords in a row",
+  "meaning": "Linux recorded more than one wrong password for the same sign-in attempt. Usually a typing mistake or the wrong account; occasionally someone guessing.",
+  "harmless": [
+   "Mistyping a password.",
+   "Connecting with the wrong user name - for example ssh or scp without naming the account, which tries your Windows user name first."
+  ],
+  "check": [
+   "The other sign-in alerts on this machine at the same time - they show the account and the address."
+  ],
+  "todo": [
+   "Nothing if it was you.",
+   "If not, find the address the attempts came from and block it."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "5501",
+  "level": 3,
+  "kind": "event",
+  "answer": "none",
+  "title": "Signed-in session started",
+  "meaning": "Someone - or a program - started a signed-in session on this Linux machine: an SSH sign-in, a sudo command or a scheduled job.",
+  "harmless": [
+   "You or a colleague signing in or running an administrator command.",
+   "Scheduled maintenance jobs."
+  ],
+  "check": [
+   "Which account, if it's one that shouldn't be in use."
+  ],
+  "todo": [
+   "Nothing on its own."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "5502",
+  "level": 3,
+  "kind": "event",
+  "answer": "none",
+  "title": "Signed-in session ended",
+  "meaning": "A signed-in session on this Linux machine ended.",
+  "harmless": [
+   "Signing out, or a command or job finishing."
+  ],
+  "check": [],
+  "todo": [
+   "Nothing."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "5503",
+  "level": 5,
+  "kind": "event",
+  "answer": "none",
+  "title": "Wrong password",
+  "meaning": "A sign-in to this Linux machine was refused because the password was wrong.",
+  "harmless": [
+   "Mistyping a password.",
+   "Connecting with the wrong user name - for example ssh or scp without naming the account, which tries your Windows user name first."
+  ],
+  "check": [
+   "Whether many of these arrive together - that's guessing, not typing."
+  ],
+  "todo": [
+   "Nothing for a one-off."
+  ],
+  "cases": [
+   {
+    "answer": "act",
+    "reason": "Coming from outside your own network: someone on the internet is trying passwords."
+   }
+  ],
+  "reviewed": false
+ },
+ {
   "rule": "5551",
   "level": 10,
   "kind": "event",
@@ -236,6 +358,32 @@ window.KB_DEMO = [
    {
     "answer": "act",
     "reason": "Coming from outside the local network."
+   }
+  ],
+  "reviewed": false
+ },
+ {
+  "rule": "5710",
+  "level": 5,
+  "kind": "event",
+  "answer": "none",
+  "title": "Sign-in attempt with a user name that doesn't exist",
+  "meaning": "Someone tried to sign in over SSH (remote command-line access) with an account that doesn't exist on this machine. One or two are usually a mistake; many, with different names, are password-guessing.",
+  "harmless": [
+   "Connecting with the wrong user name - for example ssh or scp without naming the account, which tries your Windows user name first.",
+   "A vulnerability scanner on your own network."
+  ],
+  "check": [
+   "The user name and where it came from (Source IP)."
+  ],
+  "todo": [
+   "Nothing for a one-off mistake.",
+   "Allow SSH sign-in with keys only, so guessing can't work."
+  ],
+  "cases": [
+   {
+    "answer": "act",
+    "reason": "Coming from outside your own network: someone on the internet can reach SSH on this machine."
    }
   ],
   "reviewed": false
@@ -274,6 +422,31 @@ window.KB_DEMO = [
   "reviewed": false
  },
  {
+  "rule": "5715",
+  "level": 3,
+  "kind": "event",
+  "answer": "none",
+  "title": "Signed in over SSH",
+  "meaning": "Someone signed in to this Linux machine over SSH (remote command-line access) with the right password or key.",
+  "harmless": [
+   "You or a colleague connecting to work on the machine, or copying files with scp."
+  ],
+  "check": [
+   "Which account and from where (Source IP)."
+  ],
+  "todo": [
+   "Nothing if it was expected.",
+   "If not, change that account's password and check what was done."
+  ],
+  "cases": [
+   {
+    "answer": "act",
+    "reason": "Signed in from outside your own network: make sure it was someone you expected, and that SSH needs to be reachable from the internet at all."
+   }
+  ],
+  "reviewed": false
+ },
+ {
   "rule": "5763",
   "level": 10,
   "kind": "event",
@@ -302,6 +475,61 @@ window.KB_DEMO = [
     "reason": "Coming from outside the local network: someone on the internet is guessing passwords for a real account."
    }
   ],
+  "reviewed": false
+ },
+ {
+  "rule": "19005",
+  "level": 9,
+  "kind": "exposure",
+  "answer": "watch",
+  "title": "Setting checks: score below 30%",
+  "meaning": "Wazuh grades each machine's settings against a published security checklist (CIS) and this machine passed fewer than 30% of the checks. The checklist is strict and written for company PCs, so home and small-office machines often score low - but the 'Things to fix' list shows the worthwhile ones.",
+  "harmless": [
+   "A machine that has never been hardened - most haven't."
+  ],
+  "check": [
+   "The 'Things to fix' list for this machine."
+  ],
+  "todo": [
+   "Work through the important items (passwords, updates, firewall, remote access) first; the score will rise."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "19013",
+  "level": 5,
+  "kind": "exposure",
+  "answer": "none",
+  "title": "A setting check no longer applies",
+  "meaning": "One of Wazuh's setting checks failed before and now doesn't apply to this machine at all.",
+  "harmless": [
+   "A Windows feature or setting changed so the check no longer applies."
+  ],
+  "check": [],
+  "todo": [
+   "Nothing."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "19014",
+  "level": 9,
+  "kind": "exposure",
+  "answer": "watch",
+  "title": "A setting check now fails",
+  "meaning": "One of Wazuh's setting checks didn't apply to this machine before, and now applies and fails - usually because a setting or a Windows feature changed.",
+  "harmless": [
+   "A Windows update or a changed setting bringing the check into play."
+  ],
+  "check": [
+   "Which check (in the alert) and what changed on the machine."
+  ],
+  "todo": [
+   "Fix it if it's one of the important ones; it shows on the 'Things to fix' list."
+  ],
+  "cases": [],
   "reviewed": false
  },
  {
@@ -339,6 +567,33 @@ window.KB_DEMO = [
    "If it can't be updated yet, make sure the machine isn't reachable from the internet."
   ],
   "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "40112",
+  "level": 12,
+  "kind": "event",
+  "answer": "watch",
+  "title": "Several wrong passwords, then a successful sign-in",
+  "meaning": "Sign-in attempts to this machine failed several times and then one succeeded, all from the same address. That's either a person who mistyped or used the wrong account first - or someone who guessed the password.",
+  "harmless": [
+   "Connecting with the wrong user name - for example ssh or scp without naming the account, which tries your Windows user name first. The failures come from the wrong name; the success is the right account.",
+   "Mistyping a password a few times."
+  ],
+  "check": [
+   "Which account finally signed in, and from where (Source IP).",
+   "Whether it was you or someone you know."
+  ],
+  "todo": [
+   "Nothing if it was you.",
+   "If nobody knows who it was, change that account's password now and look at what was done after the sign-in."
+  ],
+  "cases": [
+   {
+    "answer": "act",
+    "reason": "The sign-in came from outside your own network: if it wasn't you, someone has the password."
+   }
+  ],
   "reviewed": false
  },
  {
@@ -387,6 +642,76 @@ window.KB_DEMO = [
   "reviewed": false
  },
  {
+  "rule": "60110",
+  "level": 8,
+  "kind": "event",
+  "answer": "watch",
+  "title": "User account changed",
+  "meaning": "A user account on this Windows machine was changed - its password, name, settings or group.",
+  "harmless": [
+   "Someone changing their password or account settings.",
+   "Windows updating an account linked to a Microsoft account."
+  ],
+  "check": [
+   "Which account changed, and whether its owner or an administrator did it."
+  ],
+  "todo": [
+   "Nothing if expected.",
+   "If nobody did it, reset that account's password and check the machine's administrators."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "60122",
+  "level": 5,
+  "kind": "event",
+  "answer": "none",
+  "title": "Failed Windows sign-in",
+  "meaning": "A sign-in to this Windows machine failed: wrong password, or an account that doesn't exist.",
+  "harmless": [
+   "Mistyping a password, or a saved password that's out of date."
+  ],
+  "check": [
+   "Which account, and whether many failures arrive together."
+  ],
+  "todo": [
+   "Nothing for a one-off.",
+   "Update any saved password that keeps failing."
+  ],
+  "cases": [
+   {
+    "answer": "act",
+    "reason": "Coming from outside your own network: someone on the internet is trying passwords."
+   }
+  ],
+  "reviewed": false
+ },
+ {
+  "rule": "60132",
+  "level": 5,
+  "kind": "event",
+  "answer": "none",
+  "title": "Clock adjusted",
+  "meaning": "The machine's clock was changed. Windows corrects its clock automatically, especially after sleep. A person or program changing it by hand is unusual, since it can confuse logs.",
+  "harmless": [
+   "Windows' time service keeping the clock right."
+  ],
+  "check": [
+   "Who changed it (User): LOCAL SERVICE is Windows itself."
+  ],
+  "todo": [
+   "Nothing for Windows' own corrections."
+  ],
+  "cases": [
+   {
+    "answer": "none",
+    "reason": "Windows' own time service keeping the clock right."
+   }
+  ],
+  "reviewed": false
+ },
+ {
   "rule": "60204",
   "level": 10,
   "kind": "event",
@@ -419,6 +744,46 @@ window.KB_DEMO = [
   "reviewed": false
  },
  {
+  "rule": "60602",
+  "level": 9,
+  "kind": "health",
+  "answer": "none",
+  "title": "A program reported an error",
+  "meaning": "A Windows program logged an error - often a crash or a failed task. One-offs are common; the same program failing over and over is worth fixing.",
+  "harmless": [
+   "A program crashing or failing to start.",
+   "Updates in progress."
+  ],
+  "check": [
+   "Event Viewer > Windows Logs > Application on that machine, for which program it was."
+  ],
+  "todo": [
+   "Nothing for a one-off.",
+   "Update or reinstall a program that keeps failing."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "60608",
+  "level": 4,
+  "kind": "health",
+  "answer": "none",
+  "title": "Windows sent a problem report",
+  "meaning": "Windows Error Reporting summarised a program crash or hang, ready to send to Microsoft.",
+  "harmless": [
+   "A program crashing or hanging."
+  ],
+  "check": [
+   "Which program, if the same one keeps appearing."
+  ],
+  "todo": [
+   "Nothing for a one-off."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
   "rule": "60642",
   "level": 3,
   "kind": "health",
@@ -431,6 +796,118 @@ window.KB_DEMO = [
   "check": [],
   "todo": [
    "Nothing."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "60646",
+  "level": 5,
+  "kind": "health",
+  "answer": "none",
+  "title": "Windows activation failed",
+  "meaning": "Windows tried to confirm its licence and couldn't.",
+  "harmless": [
+   "An evaluation or test copy of Windows.",
+   "No internet connection when it tried."
+  ],
+  "check": [
+   "Settings > System > Activation, on a machine that should be licensed."
+  ],
+  "todo": [
+   "Nothing for test machines.",
+   "Activate Windows on machines in everyday use."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "60702",
+  "level": 5,
+  "kind": "health",
+  "answer": "none",
+  "title": "Backup snapshot service went idle",
+  "meaning": "Windows' Volume Shadow Copy service, which makes snapshots for backups and restore points, stopped because it had nothing to do. Completely normal.",
+  "harmless": [
+   "Normal behaviour."
+  ],
+  "check": [],
+  "todo": [
+   "Nothing."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "60716",
+  "level": 4,
+  "kind": "health",
+  "answer": "none",
+  "title": "Restore point skipped",
+  "meaning": "Windows didn't make a new restore point before an update because a recent one already exists.",
+  "harmless": [
+   "Normal behaviour."
+  ],
+  "check": [],
+  "todo": [
+   "Nothing."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "61060",
+  "level": 5,
+  "kind": "health",
+  "answer": "none",
+  "title": "Performance counters couldn't load",
+  "meaning": "Windows couldn't load one set of performance counters (the figures monitoring tools read). It doesn't affect security and usually fixes itself.",
+  "harmless": [
+   "A component that isn't installed or running, such as Remote Access."
+  ],
+  "check": [],
+  "todo": [
+   "Nothing, unless a monitoring tool you rely on stops working."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "61102",
+  "level": 5,
+  "kind": "health",
+  "answer": "none",
+  "title": "Windows recorded a system error",
+  "meaning": "Windows logged an error from a driver or system service. Single errors are common; repeated ones point to something misbehaving.",
+  "harmless": [
+   "A service that failed once at start-up.",
+   "A device that was unplugged or asleep."
+  ],
+  "check": [
+   "Event Viewer > Windows Logs > System, if they keep coming."
+  ],
+  "todo": [
+   "Nothing for a one-off."
+  ],
+  "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "61104",
+  "level": 3,
+  "kind": "health",
+  "answer": "none",
+  "title": "A service's start-up setting changed",
+  "meaning": "A Windows service was switched between starting automatically, starting when needed, or not at all. Windows and updates do this routinely; malware sometimes turns off security services this way.",
+  "harmless": [
+   "Windows Update and other installers adjusting their services."
+  ],
+  "check": [
+   "Which service, if a security service (Defender, firewall, Wazuh) was set to Disabled."
+  ],
+  "todo": [
+   "Nothing for routine changes.",
+   "Turn a disabled security service back on and find out what disabled it."
   ],
   "cases": [],
   "reviewed": false
@@ -484,6 +961,78 @@ window.KB_DEMO = [
   "reviewed": false
  },
  {
+  "rule": "61640",
+  "level": 12,
+  "kind": "event",
+  "answer": "none",
+  "title": "File Explorer started",
+  "meaning": "explorer.exe - Windows' desktop and folder windows - started. That happens whenever someone opens a folder or signs in. Wazuh flags it because malware sometimes uses the same name; what matters is where the program is.",
+  "harmless": [
+   "Opening a folder window, including typing 'explorer .' in a command window.",
+   "Signing in, or Windows restarting the desktop."
+  ],
+  "check": [
+   "That the program is C:\\Windows\\explorer.exe."
+  ],
+  "todo": [
+   "Nothing when it's the real Explorer.",
+   "If an explorer.exe runs from any other folder, disconnect the machine and scan it."
+  ],
+  "cases": [
+   {
+    "answer": "act",
+    "reason": "A program named explorer.exe running from the wrong folder: malware often borrows this name."
+   }
+  ],
+  "reviewed": false
+ },
+ {
+  "rule": "67022",
+  "level": 3,
+  "kind": "event",
+  "answer": "none",
+  "title": "Someone signed in at the machine",
+  "meaning": "An account signed in to this Windows machine directly (not over the network). Windows' own helper accounts appear here too, every time a person signs in.",
+  "harmless": [
+   "A person signing in, or unlocking the machine."
+  ],
+  "check": [
+   "Which account, if it's not one you expect."
+  ],
+  "todo": [
+   "Nothing on its own."
+  ],
+  "cases": [
+   {
+    "answer": "none",
+    "reason": "Windows' own display and font services (DWM-…, UMFD-…), which sign in whenever someone does."
+   }
+  ],
+  "reviewed": false
+ },
+ {
+  "rule": "67023",
+  "level": 3,
+  "kind": "event",
+  "answer": "none",
+  "title": "Someone signed out",
+  "meaning": "An account signed out of this Windows machine.",
+  "harmless": [
+   "A person signing out, or Windows' helper accounts closing with them."
+  ],
+  "check": [],
+  "todo": [
+   "Nothing."
+  ],
+  "cases": [
+   {
+    "answer": "none",
+    "reason": "Windows' own display and font services (DWM-…, UMFD-…), which sign in whenever someone does."
+   }
+  ],
+  "reviewed": false
+ },
+ {
   "rule": "67027",
   "level": 3,
   "kind": "event",
@@ -507,6 +1056,25 @@ window.KB_DEMO = [
     "reason": "PowerShell started with a hidden (encoded) command - a common way to disguise what a command does."
    }
   ],
+  "reviewed": false
+ },
+ {
+  "rule": "67028",
+  "level": 3,
+  "kind": "event",
+  "answer": "none",
+  "title": "Administrator sign-in",
+  "meaning": "An account with administrator rights signed in, so Windows gave the session its special privileges.",
+  "harmless": [
+   "An administrator signing in - on many small offices that's everyone's everyday account."
+  ],
+  "check": [
+   "Which account; everyday work is safer from an account without administrator rights."
+  ],
+  "todo": [
+   "Nothing on its own."
+  ],
+  "cases": [],
   "reviewed": false
  },
  {
@@ -836,6 +1404,31 @@ window.KB_DEMO = [
    "For a service nobody recognises, find which program it runs and remove it if it isn't wanted."
   ],
   "cases": [],
+  "reviewed": false
+ },
+ {
+  "rule": "92657",
+  "level": 6,
+  "kind": "event",
+  "answer": "none",
+  "title": "Remote Desktop sign-in",
+  "meaning": "Someone signed in to this Windows machine over the network with a password - usually Remote Desktop. Wazuh mentions 'pass-the-hash' because attackers who steal password data sign in the same way, but an ordinary Remote Desktop session looks identical.",
+  "harmless": [
+   "You or a colleague connecting with Remote Desktop."
+  ],
+  "check": [
+   "Which account, and which computer it came from (named in the alert)."
+  ],
+  "todo": [
+   "Nothing if it was expected.",
+   "If not, change that account's password and sign the session out."
+  ],
+  "cases": [
+   {
+    "answer": "act",
+    "reason": "Remote Desktop reached from the internet: make sure it was you, and consider allowing it only over a private network."
+   }
+  ],
   "reviewed": false
  }
 ];
