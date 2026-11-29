@@ -332,6 +332,44 @@
     cols.append(c1, c2);
     dom.why.append(wh, dom.whyLast, dom.whyCause, dom.whyDetail, cols);
 
+    // "About this event" - the knowledge base's explanation of the last
+    // simulated event, shown on that machine's screen (Mockup only)
+    if (model.kb && model.kb.length) {
+      var ep = dom.evp = h('section', 'why evp');
+      ep.setAttribute('aria-live', 'polite');
+      ep.hidden = true;
+      var eh = h('div', 'why-head');
+      eh.appendChild(h('h2', null, 'About this event'));
+      dom.evpRule = h('span', 'evp-tag mono');
+      dom.evpKind = h('span', 'evp-tag');
+      var sim = h('span', 'why-sim', 'Simulated event');
+      var x = h('button', 'evp-close', 'Close');
+      x.type = 'button';
+      x.addEventListener('click', function () { if (model.simEvent) model.simEvent.closed = true; self.updatePanels(); });
+      var tags = h('div', 'evp-tags');
+      tags.append(dom.evpRule, dom.evpKind, sim, x);
+      eh.appendChild(tags);
+      dom.evpWhen = h('p', 'why-last');
+      var tl = h('div', 'evp-title');
+      dom.evpTitle = h('h3', 'evp-name');
+      dom.evpAnswer = h('span', 'evp-answer');
+      tl.append(dom.evpTitle, dom.evpAnswer);
+      dom.evpReason = h('p', 'evp-reason');
+      dom.evpMeaning = h('p', 'why-detail');
+      dom.evpNote = h('p', 'evp-note');
+      var ec = h('div', 'why-cols');
+      dom.evpBoxes = {};
+      [['harmless', 'Often harmless because'], ['check', 'What to check'], ['todo', 'What to do'],
+       ['routine', 'No action needed when…'], ['warn', 'Act now if…']].forEach(function (b) {
+        var box = h('div');
+        var list = h(b[0] === 'check' || b[0] === 'todo' ? 'ol' : 'ul');
+        box.append(h('h3', null, b[1]), list);
+        ec.appendChild(box);
+        dom.evpBoxes[b[0]] = { box: box, list: list };
+      });
+      ep.append(eh, dom.evpWhen, tl, dom.evpReason, dom.evpMeaning, dom.evpNote, ec);
+    }
+
     // The monitor screen
     var screen = h('section', 'screen');
     screen.setAttribute('aria-label', 'Vital signs');
@@ -457,6 +495,15 @@
       intro.append(h('h2', null, 'Try a situation'),
         h('p', null, 'Pick one and watch the monitor react.'));
       var btns = h('div', 'sit-buttons');
+      if (model.kb && model.kb.length) {
+        var sb = dom.simBtn = h('button', 'scen sim');
+        sb.type = 'button';
+        dom.simCount = h('span');
+        dom.simNext = h('span', 'sim-next');
+        sb.append(h('b', null, 'Simulate an event'), dom.simCount, dom.simNext);
+        sb.addEventListener('click', function () { self.simulateEvent(); });
+        btns.appendChild(sb);
+      }
       dom.scen = {};
       model.scenarios.forEach(function (x) {
         var b = h('button', 'scen');
@@ -472,7 +519,9 @@
     bottom.append(mach, act);
     wrap.appendChild(head);
     if (situations) wrap.appendChild(situations);
-    wrap.append(dom.banner, dom.why, screen, bottom);
+    wrap.append(dom.banner, dom.why);
+    if (dom.evp) wrap.appendChild(dom.evp);
+    wrap.append(screen, bottom);
     root.appendChild(wrap);
   };
 
@@ -504,6 +553,7 @@
   // ---- text panels ------------------------------------------------------------
   P.updatePanels = function () {
     var self = this, model = this.model, dom = this.dom;
+    var kindName = { event: 'Event', health: 'Health', exposure: 'Exposure' };
     var ms = this.scopeMachines();
     var ids = {};
     ms.forEach(function (m) { ids[m.id] = true; });
@@ -657,7 +707,6 @@
     }
 
     // Recent activity
-    var kindName = { event: 'Event', health: 'Health', exposure: 'Exposure' };
     var items = model.log.filter(function (l) { return ids[l.m]; }).slice(0, dom.rows.length);
     dom.noActivity.hidden = items.length > 0;
     dom.rows.forEach(function (row, n) {
@@ -674,6 +723,48 @@
       row.parts.b.style.color = colorOf(l.verdict) || '';
     });
 
+    // Simulate an event: the card and the detail panel
+    if (dom.simBtn) {
+      var nx = model.simNext();
+      var done = nx ? nx.done : 0, total = nx ? nx.total : 0;
+      dom.simCount.textContent = done + ' of ' + total + ' simulated · ' + (total - done) + ' to go' +
+        (nx && nx.round ? ' (round ' + (nx.round + 1) + ')' : '');
+      dom.simNext.textContent = nx && nx.machine ? 'Next: rule ' + nx.entry.rule + ' on ' + nx.machine
+        : 'Every machine is offline';
+      dom.simBtn.disabled = !(nx && nx.machine);
+    }
+    var se = model.simEvent;
+    if (dom.evp) {
+      var showEv = se && !se.closed && this.view.type === 'machine' && this.view.id === se.m;
+      dom.evp.hidden = !showEv;
+      if (showEv) {
+        var e = se.entry;
+        var ans = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' }[se.answer];
+        dom.evp.className = 'why evp ' + (se.answer === 'act' ? 'ev-act' : se.answer === 'watch' ? 'ev-watch' : 'ev-none');
+        dom.evpRule.textContent = 'Rule ' + e.rule;
+        dom.evpKind.textContent = kindName[e.kind] + ' · level ' + e.level;
+        dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · event ' + se.n + ' of ' + se.total;
+        dom.evpTitle.textContent = e.title;
+        dom.evpAnswer.textContent = ans;
+        dom.evpAnswer.style.color = colorOf(se.answer === 'none' ? 'good' : se.answer) || '';
+        dom.evpReason.textContent = se.reason ? 'Why this answer: ' + se.reason
+          : 'This is the knowledge base’s usual answer for this alert.';
+        dom.evpMeaning.textContent = e.meaning;
+        dom.evpNote.hidden = e.kind !== 'health';
+        dom.evpNote.textContent = 'A Health signal: the Mockup has no Health line, so it’s listed under Recent activity but not drawn.';
+        var lists = {
+          harmless: e.harmless, check: e.check, todo: e.todo,
+          routine: e.cases.filter(function (c) { return c.answer === 'none'; }).map(function (c) { return c.reason; }),
+          warn: e.cases.filter(function (c) { return c.answer === 'act'; }).map(function (c) { return c.reason; })
+        };
+        Object.keys(dom.evpBoxes).forEach(function (k) {
+          var b = dom.evpBoxes[k];
+          b.box.hidden = !(lists[k] && lists[k].length);
+          setList(b.list, lists[k] || []);
+        });
+      }
+    }
+
     // Situation buttons
     if (dom.scen) {
       Object.keys(dom.scen).forEach(function (id) {
@@ -689,6 +780,15 @@
     this.renderCrumbs();
     this.draw();
     this.updatePanels();
+  };
+
+  // Fire the next knowledge-base entry and open that machine's screen.
+  P.simulateEvent = function () {
+    var ev = this.model.simulate(this.cursor, N);
+    if (!ev) return;
+    this.setView({ type: 'machine', id: ev.m });
+    var root = this.dom.evp;
+    if (root && root.scrollIntoView) root.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
   P.setScenario = function (id) {

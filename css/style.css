@@ -186,3 +186,21 @@ a:hover { color: #F0CF7E; }
   .row .badge { grid-column: 2; justify-self: start; }
   .row .x { white-space: normal; }
 }
+
+/* Simulate an event (Mockup) */
+.scen.sim { border: 1px dashed var(--accent); }
+.scen.sim b { color: var(--accent); }
+.scen.sim .sim-next { color: var(--text); font-family: var(--mono); font-size: 12px; }
+.scen.sim:disabled { opacity: 0.5; cursor: default; }
+.evp { border-color: var(--good); }
+.evp.ev-watch { border-color: var(--watch); }
+.evp.ev-act { border-color: var(--act); }
+.evp-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.evp-tag { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+.evp-close { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: none; color: var(--text); cursor: pointer; font-size: 13px; }
+.evp-close:hover { border-color: var(--muted); }
+.evp-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 4px; }
+.why h3.evp-name { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+.evp-answer { font-size: 15px; font-weight: 700; }
+.evp-reason { margin: 0; font-size: 14px; font-weight: 600; }
+.evp-note { margin: 0; font-size: 13px; color: var(--muted); font-style: italic; }

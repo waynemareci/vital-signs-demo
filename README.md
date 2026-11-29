@@ -46,6 +46,22 @@ docs/             the live data format
 
 No build step and no dependencies: it is plain HTML, CSS and JavaScript.
 
+## Simulate an event (Mockup)
+
+The Mockup's "Simulate an event" button walks through the middleware's
+rule knowledge base, one entry per click on a machine picked at random,
+and opens that machine with an "About this event" panel: the entry's
+plain-language explanation, a randomly chosen answer (its usual one, or one
+of the cases its routine / act-now patterns recognise), and what to check
+and do. The entries live in `js/kb-demo.js`, a cleaned-up copy made by:
+
+    python3 tools/export_kb.py ../wazuh_middleware/kb/rules.json
+
+Run it again after the knowledge base changes and commit `js/kb-demo.js`.
+It drops anything not meant for a public page (addresses, people's names,
+detail patterns) and stops if something slips through. Each rule's Wazuh
+level (spike height) comes from `tools/rule_levels.json`.
+
 ## Preview on your own computer
 
 ```

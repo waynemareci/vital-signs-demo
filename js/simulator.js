@@ -78,6 +78,17 @@
     ];
     this.scenario = 'quiet';
     this.malwareFired = false;
+    // "Simulate an event": walks through every knowledge-base entry
+    // (js/kb-demo.js) once per round, in an order shuffled once per visit,
+    // each on a machine picked at random.
+    this.kb = (window.KB_DEMO || []).slice();
+    for (var k = this.kb.length - 1; k > 0; k--) {
+      var j = Math.floor(Math.random() * (k + 1)), tmp = this.kb[k];
+      this.kb[k] = this.kb[j]; this.kb[j] = tmp;
+    }
+    this.simDone = 0;
+    this.simEvent = null;            // the last simulated event, for its detail panel
+    this.simNextMachine = null;
     this.log = [];
     this.logId = 0;
     this.sweepEvents = [];
@@ -145,6 +156,55 @@
         else if (R() < 0.5) add(m.id, 8, 'watch', 'Unusual PowerShell command');
       }
     });
+  };
+
+  // ---- Simulate an event ----------------------------------------------------
+  P.simNext = function () {
+    if (!this.kb.length) return null;
+    if (!this.simNextMachine || !this.machineById(this.simNextMachine).online) this.pickSimMachine();
+    return { entry: this.kb[this.simDone % this.kb.length], machine: this.simNextMachine,
+             done: this.simDone % this.kb.length, total: this.kb.length, round: Math.floor(this.simDone / this.kb.length) };
+  };
+
+  P.machineById = function (id) {
+    return this.machines.filter(function (m) { return m.id === id; })[0] || {};
+  };
+
+  P.pickSimMachine = function () {
+    var up = this.machines.filter(function (m) { return m.online; });
+    this.simNextMachine = up.length ? up[Math.floor(Math.random() * up.length)].id : null;
+  };
+
+  // Fire the next entry. start = where the sweep is now. One of the entry's
+  // cases is picked at random: its usual answer, or one of the situations
+  // its "routine" / "act now" patterns recognise.
+  P.simulate = function (start, N) {
+    var next = this.simNext();
+    if (!next || !next.machine) return null;
+    var e = next.entry, m = this.machineById(next.machine);
+    var options = [{ answer: e.answer, reason: null }].concat(e.cases);
+    var pick = options[Math.floor(Math.random() * options.length)];
+    var ev = { entry: e, m: m.id, answer: pick.answer, reason: pick.reason, t: Date.now(),
+               n: next.done + 1, total: next.total };
+    var shown = e.title;
+    if (e.kind === 'event') {
+      // A spike just ahead of the sweep; its Recent-activity line appears as it's drawn.
+      this.sweepEvents.push({ m: m.id, idx: Math.min(N - 1, start + 4), level: e.level,
+                              verdict: pick.answer, text: shown, fired: false });
+    } else if (e.kind === 'exposure') {
+      // An opening found (or, for "no action needed", one closed).
+      var cur = this.expAt(m, start, N);
+      m.expPrev = cur; m.expStart = start;
+      m.expTarget = Math.max(0, Math.round(cur) + (pick.answer === 'none' ? -1 : 1));
+      this.addLog(m.id, 'exposure', pick.answer === 'none' ? 'good' : pick.answer, shown);
+    } else {
+      // Health: no Health line in the Mockup, so it's listed and explained only.
+      this.addLog(m.id, 'health', pick.answer === 'none' ? 'none' : pick.answer, shown);
+    }
+    this.simEvent = ev;
+    this.simDone += 1;
+    this.pickSimMachine();
+    return ev;
   };
 
   P.setScenario = function (id) {
