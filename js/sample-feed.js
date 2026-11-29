@@ -37,8 +37,10 @@
 
   P.make = function (at) {
     var R = Math.random, iv = this.interval * 1000, items = [];
-    function item(m, kind, level, answer, title) {
-      items.push({ at: new Date(at - Math.floor(R() * iv)).toISOString(), machine: m.name, kind: kind, level: level, answer: answer, title: title });
+    function item(m, kind, level, answer, title, count) {
+      var it = { at: new Date(at - Math.floor(R() * iv)).toISOString(), machine: m.name, kind: kind, level: level, answer: answer, title: title };
+      if (count > 1) it.count = count;
+      items.push(it);
     }
     this.machines.forEach(function (m) {
       // Occasionally a test machine stops reporting for about a minute.
@@ -50,6 +52,9 @@
       if (R() < 0.04) item(m, 'event', 7, 'watch', 'Several failed sign-ins in a row');
       if (R() < 0.02) item(m, 'event', 8, 'watch', 'Program started from an unusual folder');
       if (R() < 0.006) item(m, 'event', 10, 'act', 'Failed sign-ins from outside your network');
+      // Now and then a machine catches up after being away: a burst of
+      // routine alerts arriving together, combined into one line.
+      if (R() < 0.004) item(m, 'event', 3, 'none', 'A program started', 120 + Math.floor(R() * 600));
       if (R() < 0.01) { m.open += 1; item(m, 'exposure', 7, 'watch', 'Security check failed: a weak setting was found'); }
       else if (R() < 0.01 && m.open > 3) { m.open -= 1; item(m, 'exposure', 3, 'good', 'An out-of-date program was updated'); }
     });

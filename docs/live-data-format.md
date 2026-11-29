@@ -5,6 +5,17 @@ What `GET /api/latest` returns to the Live view, and what `demo_publisher.py`
 **snapshot** every 15 seconds; the site keeps the last 60 (15 minutes) so a new
 visitor sees a full trace and recent activity straight away.
 
+## How it's stored
+
+Each snapshot is written on its own into one of 60 numbered Upstash Redis
+keys, `vitalsigns:snap:0` … `vitalsigns:snap:59` (slot = `seq` mod 60), so a
+write carries only the newest 15 seconds: a few KB. `api/latest` reads all 60
+in one `MGET`, keeps those within 60 of the newest `seq`, and returns them in
+order. (Older publishers wrote the whole 15 minutes into one key,
+`vitalsigns:latest`, every 15 seconds; `api/latest` still reads it when no
+slots exist. That made each write about 100 KB and would have used up the
+free plan's monthly bandwidth.)
+
 Everything in it has already been cleaned up on the lab side: machine names
 as set in the publisher's config, plain-language titles from the rule knowledge
 base, and never IP addresses, user names, file paths, commands, passwords or
@@ -57,6 +68,7 @@ Wazuh rule numbers.
 | Field | Meaning |
 |---|---|
 | `seq` | Increases by one with every snapshot; the page uses it to spot new ones |
+| `dropped` | Only on a very busy snapshot: how many less important lines were left out to keep it under 150 lines and 200 KB |
 | `at` | When the snapshot was made (UTC) |
 | `machines` | Every machine, every time (the page draws one card per machine) |
 | `items` | What happened since the previous snapshot |
@@ -95,7 +107,8 @@ servers are marked critical).
 | `at` | When it happened (UTC) |
 | `machine` | The machine's name, as in `machines` |
 | `kind` | `event`, `exposure` or `health` (the knowledge base's signal kind) |
-| `level` | Wazuh level 0–15; sets the spike height on the Events line |
+| `level` | Wazuh level 0–15 (the highest, for a combined line); sets the spike height on the Events line |
+| `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N events |
 | `answer` | `none` (no action needed), `watch` (keep an eye on it), `act` (act now), or `good` (an exposure fixed) |
 | `title` | Plain-language title from the knowledge base |
 

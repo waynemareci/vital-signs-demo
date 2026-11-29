@@ -48,9 +48,10 @@
 
   // The log stays newest first. Live alerts arrive up to one update late,
   // so each goes in at its own time rather than simply at the top.
-  P.addLog = function (m, kind, verdict, text, t) {
+  // n: how many alerts this line stands for (a combined burst), default 1.
+  P.addLog = function (m, kind, verdict, text, t, n) {
     this.logId += 1;
-    var entry = { id: this.logId, t: t || Date.now(), m: m, kind: kind, verdict: verdict, text: text };
+    var entry = { id: this.logId, t: t || Date.now(), m: m, kind: kind, verdict: verdict, text: text, n: n || 1 };
     var i = 0;
     while (i < this.log.length && this.log[i].t > entry.t) i++;
     this.log.splice(i, 0, entry);
@@ -61,14 +62,22 @@
     return this.machines.map(function (m) { return m.id; }).join('\n');
   };
 
+  // A line can stand for many identical alerts ("count", from the
+  // publisher combining repeats). It shows as "Title ×N", and its spike on
+  // the Events line is taller the bigger the burst.
   function clean(item) {
+    var level = Math.max(0, Math.min(15, Number(item.level) || 0));
+    var count = Math.max(1, Math.floor(Number(item.count) || 1));
+    var title = String(item.title || 'Activity');
     return {
       t: Date.parse(item.at) || Date.now(),
       m: String(item.machine || ''),
       kind: KINDS[item.kind] ? item.kind : 'event',
-      level: Math.max(0, Math.min(15, Number(item.level) || 0)),
+      level: level,
+      spike: Math.min(15, level + (count > 1 ? Math.round(2 * Math.log(count) / Math.LN2) : 0)),
+      count: count,
       answer: ANSWERS[item.answer] ? item.answer : 'none',
-      title: String(item.title || 'Activity')
+      title: count > 1 ? title + ' \u00d7' + count.toLocaleString() : title
     };
   }
 
@@ -99,7 +108,7 @@
       snaps.forEach(function (s) {
         (s.items || []).forEach(function (raw) {
           var it = clean(raw);
-          self.addLog(it.m, it.kind, it.answer, it.title, it.t);
+          self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count);
         });
       });
       this.log.sort(function (a, b) { return b.t - a.t; });
@@ -168,11 +177,11 @@
       if (it.kind === 'event') {
         var f = Math.max(0, Math.min(1, (it.t - t0) / span));
         self.sweepEvents.push({
-          m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.level,
-          verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, fired: false
+          m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.spike,
+          verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, n: it.count, fired: false
         });
       } else {
-        self.addLog(it.m, it.kind, it.answer, it.title, it.t);
+        self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count);
       }
     });
   };

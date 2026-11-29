@@ -201,7 +201,7 @@
   P.writeSample = function (i) {
     var model = this.model;
     model.sweepEvents.forEach(function (e) {
-      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'event', e.verdict, e.text, e.t); }
+      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'event', e.verdict, e.text, e.t, e.n); }
     });
     this.store(i, this.sample(i, false));
   };
@@ -527,7 +527,10 @@
     var evRecent = recent.filter(function (l) { return l.kind === 'event'; });
     var eState = evRecent.some(function (l) { return l.verdict === 'act'; }) ? 'act'
       : evRecent.some(function (l) { return l.verdict === 'watch'; }) ? 'watch' : 'calm';
-    var ev15 = model.log.filter(function (l) { return l.kind === 'event' && ids[l.m] && now - l.t < 900000; }).length;
+    // A combined line counts as the number of alerts it stands for.
+    var ev15 = model.log.reduce(function (sum, l) {
+      return sum + (l.kind === 'event' && ids[l.m] && now - l.t < 900000 ? (l.n || 1) : 0);
+    }, 0);
     readouts.events = { value: String(ev15), state: eState, label: { act: 'Act now', watch: 'Keep an eye on it', calm: 'Quiet' }[eState] };
 
     var expTot = 0, trend = 0;
@@ -604,7 +607,7 @@
     var openGroup = this.flat ? '' : (this.view.type === 'all' ? null : ms[0].group);
     var evCount = {};
     model.log.forEach(function (l) {
-      if (l.kind === 'event' && now - l.t < 900000) evCount[l.m] = (evCount[l.m] || 0) + 1;
+      if (l.kind === 'event' && now - l.t < 900000) evCount[l.m] = (evCount[l.m] || 0) + (l.n || 1);
     });
     var agg = {};
     model.groups.forEach(function (g) { agg[g.id] = { worst: 'calm', rep: 0, ev: 0, open: 0, counts: { act: 0, watch: 0, good: 0, calm: 0 } }; });
