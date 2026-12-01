@@ -58,6 +58,15 @@ and do. The entries live in `js/kb-demo.js`, a cleaned-up copy made by:
     python3 tools/export_kb.py ../wazuh_middleware/kb/rules.json
 
 Run it again after the knowledge base changes and commit `js/kb-demo.js`.
+
+The same panel can show the team's private AI model's own answer to each
+simulated event, beside the knowledge base's (agreement marked). The answers
+are made ahead of time on the Wazuh server by `ai_eval.py` (wazuh_middleware),
+from lab alerts with every name and address swapped, then copied in with:
+
+    python3 tools/export_ai.py path/to/mockup.json
+
+which writes `js/ai-demo.js` (`window.AI_DEMO = null` until then: no AI section).
 It drops anything not meant for a public page (addresses, people's names,
 detail patterns) and stops if something slips through. Each rule's Wazuh
 level (spike height) comes from `tools/rule_levels.json`.

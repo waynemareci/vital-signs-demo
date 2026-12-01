@@ -204,3 +204,16 @@ a:hover { color: #F0CF7E; }
 .evp-answer { font-size: 15px; font-weight: 700; }
 .evp-reason { margin: 0; font-size: 14px; font-weight: 600; }
 .evp-note { margin: 0; font-size: 13px; color: var(--muted); font-style: italic; }
+
+/* Private AI's answer, inside "About this event" (Mockup) */
+.scen.sim .sim-ai { color: var(--muted); font-size: 12px; }
+.evp-ai { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 6px; }
+.evp-ai h2 { font-size: 16px; }
+.evp-ai-body { display: flex; flex-direction: column; gap: 6px; }
+.evp-agree { font-size: 13px; font-weight: 600; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); }
+.evp-agree.same { color: var(--good); border-color: var(--good); }
+.evp-agree.differs { color: var(--watch); border-color: var(--watch); }
+.evp-shown summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.evp-shown dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 6px 0 0; font-size: 13px; }
+.evp-shown dt { color: var(--muted); }
+.evp-shown dd { margin: 0; overflow-wrap: anywhere; }

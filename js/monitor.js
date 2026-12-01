@@ -368,6 +368,47 @@
         dom.evpBoxes[b[0]] = { box: box, list: list };
       });
       ep.append(eh, dom.evpWhen, tl, dom.evpReason, dom.evpMeaning, dom.evpNote, ec);
+
+      // The private AI model's own answer to the same event (js/ai-demo.js),
+      // made without seeing the knowledge base.
+      if (window.AI_DEMO) {
+        var A = window.AI_DEMO;
+        var ai = dom.ai = {};
+        ai.box = h('div', 'evp-ai');
+        var ah = h('div', 'why-head');
+        ah.appendChild(h('h2', null, 'Private AI’s answer'));
+        var at = h('div', 'evp-tags');
+        at.append(h('span', 'evp-tag mono', A.model + (A.think ? ' · reasoning ' + A.think : '')));
+        ai.secs = h('span', 'evp-tag');
+        at.appendChild(ai.secs);
+        ah.appendChild(at);
+        ai.none = h('p', 'evp-note', 'No AI answer was generated for this event.');
+        ai.body = h('div', 'evp-ai-body');
+        var atl = h('div', 'evp-title');
+        ai.title = h('h3', 'evp-name');
+        ai.answer = h('span', 'evp-answer');
+        ai.agree = h('span', 'evp-agree');
+        atl.append(ai.title, ai.answer, ai.agree);
+        ai.why = h('p', 'evp-reason');
+        ai.meaning = h('p', 'why-detail');
+        var ac = h('div', 'why-cols');
+        ai.lists = {};
+        [['check', 'What to check'], ['todo', 'What to do']].forEach(function (b) {
+          var box = h('div'), list = h('ol');
+          box.append(h('h3', null, b[1]), list);
+          ac.appendChild(box);
+          ai.lists[b[0]] = { box: box, list: list };
+        });
+        ai.shown = h('details', 'evp-shown');
+        ai.shown.appendChild(h('summary', null, 'What the AI was shown'));
+        ai.shownBody = h('dl');
+        ai.shownNote = h('p', 'evp-note');
+        ai.shown.append(ai.shownNote, ai.shownBody);
+        ai.foot = h('p', 'evp-note');
+        ai.body.append(atl, ai.why, ai.meaning, ac, ai.shown, ai.foot);
+        ai.box.append(ah, ai.none, ai.body);
+        ep.appendChild(ai.box);
+      }
     }
 
     // The monitor screen
@@ -501,6 +542,11 @@
         dom.simCount = h('span');
         dom.simNext = h('span', 'sim-next');
         sb.append(h('b', null, 'Simulate an event'), dom.simCount, dom.simNext);
+        if (window.AI_DEMO) {
+          var AD = window.AI_DEMO;
+          sb.appendChild(h('span', 'sim-ai', 'With private AI answers (' + AD.model + '): same answer as the knowledge base for ' +
+            AD.agree + ' of ' + AD.count + ' events'));
+        }
         sb.addEventListener('click', function () { self.simulateEvent(); });
         btns.appendChild(sb);
       }
@@ -762,6 +808,7 @@
           b.box.hidden = !(lists[k] && lists[k].length);
           setList(b.list, lists[k] || []);
         });
+        if (dom.ai) this.fillAI(se);
       }
     }
 
@@ -771,6 +818,44 @@
         dom.scen[id].setAttribute('aria-pressed', model.scenario === id ? 'true' : 'false');
       });
     }
+  };
+
+  // The private AI's answer in the "About this event" panel.
+  P.fillAI = function (se) {
+    var ai = this.dom.ai, a = se.ai;
+    var names = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' };
+    ai.none.hidden = !!a;
+    ai.body.hidden = !a;
+    ai.secs.hidden = !a;
+    if (!a) return;
+    ai.secs.textContent = 'answered in ' + Math.round(a.seconds) + ' s';
+    ai.title.textContent = a.title;
+    ai.answer.textContent = names[a.answer];
+    ai.answer.style.color = colorOf(a.answer === 'none' ? 'good' : a.answer) || '';
+    var same = a.answer === se.answer;
+    ai.agree.className = 'evp-agree ' + (same ? 'same' : 'differs');
+    ai.agree.textContent = same ? '✓ Same as the knowledge base'
+      : '≠ Differs: the knowledge base says ' + names[se.answer];
+    ai.why.textContent = 'Why: ' + a.why;
+    ai.meaning.textContent = a.meaning;
+    ai.lists.check.box.hidden = !(a.check && a.check.length);
+    setList(ai.lists.check.list, a.check || []);
+    ai.lists.todo.box.hidden = !(a.todo && a.todo.length);
+    setList(ai.lists.todo.list, a.todo || []);
+    var sh = a.shown || {};
+    ai.shown.hidden = !sh.description;
+    ai.shownNote.textContent = (a.origin === 'real' ? 'A real alert from our test lab'
+      : 'A real alert from our test lab, changed to fit this situation') +
+      ', with every name and address replaced by a stand-in. Its time and machine differ from this simulated one.';
+    ai.shownBody.textContent = '';
+    var rows = [['Wazuh’s description', sh.description], ['Wazuh level', sh.level], ['Machine', sh.machine]];
+    Object.keys(sh.details || {}).forEach(function (k) { rows.push([k.replace(/_/g, ' '), sh.details[k]]); });
+    rows.forEach(function (r) {
+      if (r[1] === undefined || r[1] === null || r[1] === '') return;
+      ai.shownBody.append(h('dt', null, r[0]), h('dd', 'mono', String(r[1])));
+    });
+    ai.foot.textContent = 'The AI judged this alert on its own: it did not see the knowledge base’s answer.' +
+      (a.confidence ? ' Its confidence: ' + a.confidence + '.' : '') + ' Answers made ahead of time on our private server, not live.';
   };
 
   // ---- actions --------------------------------------------------------------

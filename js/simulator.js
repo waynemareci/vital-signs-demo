@@ -183,9 +183,12 @@
     if (!next || !next.machine) return null;
     var e = next.entry, m = this.machineById(next.machine);
     var options = [{ answer: e.answer, reason: null }].concat(e.cases);
-    var pick = options[Math.floor(Math.random() * options.length)];
+    var pickIdx = Math.floor(Math.random() * options.length), pick = options[pickIdx];
     var ev = { entry: e, m: m.id, answer: pick.answer, reason: pick.reason, t: Date.now(),
                n: next.done + 1, total: next.total };
+    // The private AI's answer to this same event, if one was generated (js/ai-demo.js).
+    var ai = window.AI_DEMO && window.AI_DEMO.items;
+    ev.ai = ai ? ai[e.rule + ':' + (pickIdx - 1)] || null : undefined;
     var shown = e.title;
     if (e.kind === 'event') {
       // A spike just ahead of the sweep; its Recent-activity line appears as it's drawn.
