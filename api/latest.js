@@ -5,7 +5,7 @@
 // turn), so each write is small. This function reads all 60 slots in one
 // command with a READ-ONLY token, keeps the newest 15 minutes, and returns
 // them in the format described in docs/live-data-format.md. Vercel caches the
-// answer for 10 seconds, so however many people are watching, Redis is read
+// answer for 15 seconds, so however many people are watching, Redis is read
 // at most a few times a minute.
 //
 // Older publishers wrote the whole 15 minutes into one key,
@@ -78,12 +78,12 @@ module.exports = async function handler(req, res) {
       if (old && Array.isArray(old.snapshots)) data = old;
     }
     if (!data) {
-      res.setHeader('Cache-Control', 'public, s-maxage=10');
+      res.setHeader('Cache-Control', 'public, s-maxage=15');
       res.statusCode = 404;
       res.end(JSON.stringify({ error: 'No live data yet.' }));
       return;
     }
-    res.setHeader('Cache-Control', 'public, s-maxage=10, stale-while-revalidate=5');
+    res.setHeader('Cache-Control', 'public, s-maxage=15, stale-while-revalidate=5');
     res.statusCode = 200;
     res.end(JSON.stringify(data));
   } catch (e) {
