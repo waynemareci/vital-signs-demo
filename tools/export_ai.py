@@ -26,6 +26,8 @@ KB = HERE.parent / "js" / "kb-demo.js"
 IPV4 = re.compile(r"(?<![\d.])(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![\d.])")
 # Stand-in ranges used by the middleware's private_ai.py; anything else is real.
 IP_OK = re.compile(r"^(10\.1[0-3]\.|100\.90\.|100\.64\.0\.0$|203\.0\.113\.|198\.51\.100\.|127\.|0\.0\.0\.0$)")
+# Windows' automatic computer names (DESKTOP-1280QPH...), with any kind of hyphen
+WIN_NAME = re.compile(r"\b(DESKTOP|LAPTOP|WIN)[-\u2010\u2011\u2012\u2013](?=[A-Z0-9]*\d)[A-Z0-9]{5,15}\b", re.IGNORECASE)
 NOT_PUBLIC = re.compile(r"\b(Arctic|Justin|wayne|waynem|mareci|admin1|wazuhlab|win-121|win-test|"
                         r"win11-test|waynes-hp-laptop|waynes-dev-machine|openvas1?|Home-PC)\b", re.IGNORECASE)
 
@@ -33,7 +35,28 @@ NOT_PUBLIC = re.compile(r"\b(Arctic|Justin|wayne|waynem|mareci|admin1|wazuhlab|w
 def problems(text):
     p = [ip for ip in IPV4.findall(text) if not IP_OK.match(ip)]
     p += [m.group(0) for m in NOT_PUBLIC.finditer(text)]
+    p += [m.group(0) for m in WIN_NAME.finditer(text)]
     return sorted(set(p))
+
+
+def swap_computer_names(obj):
+    """Replace Windows computer names with PC-1, PC-2... (same name, same stand-in)."""
+    names = {}
+
+    def one(m):
+        k = re.sub(r"[\u2010-\u2013]", "-", m.group(0)).upper()
+        names.setdefault(k, f"PC-{len(names) + 1}")
+        return names[k]
+
+    def walk(o):
+        if isinstance(o, str):
+            return WIN_NAME.sub(one, o)
+        if isinstance(o, list):
+            return [walk(x) for x in o]
+        if isinstance(o, dict):
+            return {k: walk(v) for k, v in o.items()}
+        return o
+    return walk(obj), len(names)
 
 
 def load_kb():
@@ -46,6 +69,9 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     src = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
+    src, swapped = swap_computer_names(src)
+    if swapped:
+        print(f"Swapped {swapped} Windows computer name(s) for PC-1, PC-2...")
     kb = load_kb()
     items, skipped, differ = {}, [], []
     for it in src["items"]:
