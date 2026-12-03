@@ -350,65 +350,81 @@
       tags.append(dom.evpRule, dom.evpKind, sim, x);
       eh.appendChild(tags);
       dom.evpWhen = h('p', 'why-last');
-      var tl = h('div', 'evp-title');
-      dom.evpTitle = h('h3', 'evp-name');
-      dom.evpAnswer = h('span', 'evp-answer');
-      tl.append(dom.evpTitle, dom.evpAnswer);
-      dom.evpReason = h('p', 'evp-reason');
-      dom.evpMeaning = h('p', 'why-detail');
+      // Is the private AI's answer the same as the knowledge base's?
+      dom.evpVerdict = h('p', 'evp-verdict');
+
+      // Side by side: the knowledge base's message (what the dashboard shows
+      // today) and the private AI's own answer to the same alert (js/ai-demo.js,
+      // made without seeing the knowledge base). One row per part, so the two
+      // can be read across.
+      var A = window.AI_DEMO;
+      var cmp = h('div', 'cmp');
+      var cmpHead = h('div', 'cmp-row cmp-heads');
+      var kh = h('div', 'cmp-cell');
+      kh.append(h('b', null, 'Knowledge base'), h('span', 'cmp-sub', 'the message the dashboard shows today'));
+      var ahd = h('div', 'cmp-cell ai');
+      ahd.appendChild(h('b', null, 'Private AI'));
+      dom.aiSub = h('span', 'cmp-sub', A ? A.model + (A.think ? ' · reasoning ' + A.think : '')
+        : 'no answers generated yet');
+      ahd.appendChild(dom.aiSub);
+      cmpHead.append(kh, ahd);
+      cmp.appendChild(cmpHead);
+      dom.cmp = {};
+      [['answer', ''], ['why', 'Why this answer'], ['meaning', 'What it means'],
+       ['check', 'What to check'], ['todo', 'What to do']].forEach(function (r) {
+        var row = h('div', 'cmp-row');
+        var cells = {};
+        ['kb', 'ai'].forEach(function (side) {
+          var cell = h('div', 'cmp-cell' + (side === 'ai' ? ' ai' : ''));
+          if (r[1]) cell.appendChild(h('h3', null, r[1]));
+          var c = { cell: cell };
+          if (r[0] === 'answer') {
+            c.title = h('h3', 'evp-name');
+            c.answer = h('span', 'evp-answer');
+            var t = h('div', 'evp-title');
+            t.append(c.title, c.answer);
+            cell.appendChild(t);
+          } else if (r[0] === 'check' || r[0] === 'todo') {
+            c.list = h('ol');
+            cell.appendChild(c.list);
+          } else {
+            c.text = h('p', r[0] === 'why' ? 'evp-reason' : 'why-detail');
+            cell.appendChild(c.text);
+          }
+          row.appendChild(cell);
+          cells[side] = c;
+        });
+        cells.row = row;
+        dom.cmp[r[0]] = cells;
+        cmp.appendChild(row);
+      });
       dom.evpNote = h('p', 'evp-note');
+
+      // What the AI was shown, and how it answered
+      dom.aiFoot = h('div', 'cmp-foot');
+      dom.aiShown = h('details', 'evp-shown');
+      dom.aiShown.appendChild(h('summary', null, 'What the private AI was shown'));
+      dom.aiShownNote = h('p', 'evp-note');
+      dom.aiShownBody = h('dl');
+      dom.aiShown.append(dom.aiShownNote, dom.aiShownBody);
+      dom.aiFootNote = h('p', 'evp-note');
+      dom.aiFoot.append(dom.aiShown, dom.aiFootNote);
+
+      // The rest of the knowledge base's entry (the AI has no equivalent)
+      var more = h('details', 'evp-more');
+      more.appendChild(h('summary', null, 'More from the knowledge base'));
       var ec = h('div', 'why-cols');
       dom.evpBoxes = {};
-      [['harmless', 'Often harmless because'], ['check', 'What to check'], ['todo', 'What to do'],
-       ['routine', 'No action needed when…'], ['warn', 'Act now if…']].forEach(function (b) {
-        var box = h('div');
-        var list = h(b[0] === 'check' || b[0] === 'todo' ? 'ol' : 'ul');
-        box.append(h('h3', null, b[1]), list);
-        ec.appendChild(box);
-        dom.evpBoxes[b[0]] = { box: box, list: list };
-      });
-      ep.append(eh, dom.evpWhen, tl, dom.evpReason, dom.evpMeaning, dom.evpNote, ec);
-
-      // The private AI model's own answer to the same event (js/ai-demo.js),
-      // made without seeing the knowledge base.
-      if (window.AI_DEMO) {
-        var A = window.AI_DEMO;
-        var ai = dom.ai = {};
-        ai.box = h('div', 'evp-ai');
-        var ah = h('div', 'why-head');
-        ah.appendChild(h('h2', null, 'Private AI’s answer'));
-        var at = h('div', 'evp-tags');
-        at.append(h('span', 'evp-tag mono', A.model + (A.think ? ' · reasoning ' + A.think : '')));
-        ai.secs = h('span', 'evp-tag');
-        at.appendChild(ai.secs);
-        ah.appendChild(at);
-        ai.none = h('p', 'evp-note', 'No AI answer was generated for this event.');
-        ai.body = h('div', 'evp-ai-body');
-        var atl = h('div', 'evp-title');
-        ai.title = h('h3', 'evp-name');
-        ai.answer = h('span', 'evp-answer');
-        ai.agree = h('span', 'evp-agree');
-        atl.append(ai.title, ai.answer, ai.agree);
-        ai.why = h('p', 'evp-reason');
-        ai.meaning = h('p', 'why-detail');
-        var ac = h('div', 'why-cols');
-        ai.lists = {};
-        [['check', 'What to check'], ['todo', 'What to do']].forEach(function (b) {
-          var box = h('div'), list = h('ol');
+      [['harmless', 'Often harmless because'], ['routine', 'No action needed when…'], ['warn', 'Act now if…']]
+        .forEach(function (b) {
+          var box = h('div');
+          var list = h('ul');
           box.append(h('h3', null, b[1]), list);
-          ac.appendChild(box);
-          ai.lists[b[0]] = { box: box, list: list };
+          ec.appendChild(box);
+          dom.evpBoxes[b[0]] = { box: box, list: list };
         });
-        ai.shown = h('details', 'evp-shown');
-        ai.shown.appendChild(h('summary', null, 'What the AI was shown'));
-        ai.shownBody = h('dl');
-        ai.shownNote = h('p', 'evp-note');
-        ai.shown.append(ai.shownNote, ai.shownBody);
-        ai.foot = h('p', 'evp-note');
-        ai.body.append(atl, ai.why, ai.meaning, ac, ai.shown, ai.foot);
-        ai.box.append(ah, ai.none, ai.body);
-        ep.appendChild(ai.box);
-      }
+      more.appendChild(ec);
+      ep.append(eh, dom.evpWhen, dom.evpVerdict, cmp, dom.evpNote, dom.aiFoot, more);
     }
 
     // The monitor screen
@@ -790,16 +806,19 @@
         dom.evpRule.textContent = 'Rule ' + e.rule;
         dom.evpKind.textContent = kindName[e.kind] + ' · level ' + e.level;
         dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · event ' + se.n + ' of ' + se.total;
-        dom.evpTitle.textContent = e.title;
-        dom.evpAnswer.textContent = ans;
-        dom.evpAnswer.style.color = colorOf(se.answer === 'none' ? 'good' : se.answer) || '';
-        dom.evpReason.textContent = se.reason ? 'Why this answer: ' + se.reason
+        var K = dom.cmp;
+        K.answer.kb.title.textContent = e.title;
+        K.answer.kb.answer.textContent = ans;
+        K.answer.kb.answer.style.color = colorOf(se.answer === 'none' ? 'good' : se.answer) || '';
+        K.why.kb.text.textContent = se.reason ? se.reason
           : 'This is the knowledge base’s usual answer for this alert.';
-        dom.evpMeaning.textContent = e.meaning;
+        K.meaning.kb.text.textContent = e.meaning;
+        setList(K.check.kb.list, e.check || []);
+        setList(K.todo.kb.list, e.todo || []);
         dom.evpNote.hidden = e.kind !== 'health';
         dom.evpNote.textContent = 'A Health signal: the Mockup has no Health line, so it’s listed under Recent activity but not drawn.';
         var lists = {
-          harmless: e.harmless, check: e.check, todo: e.todo,
+          harmless: e.harmless,
           routine: e.cases.filter(function (c) { return c.answer === 'none'; }).map(function (c) { return c.reason; }),
           warn: e.cases.filter(function (c) { return c.answer === 'act'; }).map(function (c) { return c.reason; })
         };
@@ -808,7 +827,7 @@
           b.box.hidden = !(lists[k] && lists[k].length);
           setList(b.list, lists[k] || []);
         });
-        if (dom.ai) this.fillAI(se);
+        this.fillAI(se, ans);
       }
     }
 
@@ -820,42 +839,55 @@
     }
   };
 
-  // The private AI's answer in the "About this event" panel.
-  P.fillAI = function (se) {
-    var ai = this.dom.ai, a = se.ai;
+  // The private AI's side of the comparison in "About this event".
+  P.fillAI = function (se, kbAns) {
+    var dom = this.dom, K = dom.cmp, a = se.ai;
     var names = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' };
-    ai.none.hidden = !!a;
-    ai.body.hidden = !a;
-    ai.secs.hidden = !a;
-    if (!a) return;
-    ai.secs.textContent = 'answered in ' + Math.round(a.seconds) + ' s';
-    ai.title.textContent = a.title;
-    ai.answer.textContent = names[a.answer];
-    ai.answer.style.color = colorOf(a.answer === 'none' ? 'good' : a.answer) || '';
+    var has = !!a;
+    dom.aiFoot.hidden = !has;
+    ['answer', 'why', 'meaning', 'check', 'todo'].forEach(function (k) {
+      K[k].ai.cell.classList.toggle('empty', !has);
+    });
+    if (!has) {
+      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this event'
+        : 'No private AI answers yet';
+      K.answer.ai.answer.textContent = '';
+      ['why', 'meaning'].forEach(function (k) { K[k].ai.text.textContent = ''; });
+      setList(K.check.ai.list, []);
+      setList(K.todo.ai.list, []);
+      dom.evpVerdict.hidden = true;
+      K.answer.ai.cell.classList.remove('differs');
+      return;
+    }
     var same = a.answer === se.answer;
-    ai.agree.className = 'evp-agree ' + (same ? 'same' : 'differs');
-    ai.agree.textContent = same ? '✓ Same as the knowledge base'
-      : '≠ Differs: the knowledge base says ' + names[se.answer];
-    ai.why.textContent = 'Why: ' + a.why;
-    ai.meaning.textContent = a.meaning;
-    ai.lists.check.box.hidden = !(a.check && a.check.length);
-    setList(ai.lists.check.list, a.check || []);
-    ai.lists.todo.box.hidden = !(a.todo && a.todo.length);
-    setList(ai.lists.todo.list, a.todo || []);
+    dom.evpVerdict.hidden = false;
+    dom.evpVerdict.className = 'evp-verdict ' + (same ? 'same' : 'differs');
+    dom.evpVerdict.textContent = same
+      ? '✓ Same answer: both say ' + kbAns
+      : '≠ Different answers: the knowledge base says ' + kbAns + ', the private AI says ' + names[a.answer];
+    K.answer.ai.cell.classList.toggle('differs', !same);
+    K.answer.ai.title.textContent = a.title;
+    K.answer.ai.answer.textContent = names[a.answer];
+    K.answer.ai.answer.style.color = colorOf(a.answer === 'none' ? 'good' : a.answer) || '';
+    K.why.ai.text.textContent = a.why;
+    K.meaning.ai.text.textContent = a.meaning;
+    setList(K.check.ai.list, a.check || []);
+    setList(K.todo.ai.list, a.todo || []);
     var sh = a.shown || {};
-    ai.shown.hidden = !sh.description;
-    ai.shownNote.textContent = (a.origin === 'real' ? 'A real alert from our test lab'
+    dom.aiShown.hidden = !sh.description;
+    dom.aiShownNote.textContent = (a.origin === 'real' ? 'A real alert from our test lab'
       : 'A real alert from our test lab, changed to fit this situation') +
       ', with every name and address replaced by a stand-in. Its time and machine differ from this simulated one.';
-    ai.shownBody.textContent = '';
+    dom.aiShownBody.textContent = '';
     var rows = [['Wazuh’s description', sh.description], ['Wazuh level', sh.level], ['Machine', sh.machine]];
     Object.keys(sh.details || {}).forEach(function (k) { rows.push([k.replace(/_/g, ' '), sh.details[k]]); });
     rows.forEach(function (r) {
       if (r[1] === undefined || r[1] === null || r[1] === '') return;
-      ai.shownBody.append(h('dt', null, r[0]), h('dd', 'mono', String(r[1])));
+      dom.aiShownBody.append(h('dt', null, r[0]), h('dd', 'mono', String(r[1])));
     });
-    ai.foot.textContent = 'The AI judged this alert on its own: it did not see the knowledge base’s answer.' +
-      (a.confidence ? ' Its confidence: ' + a.confidence + '.' : '') + ' Answers made ahead of time on our private server, not live.';
+    dom.aiFootNote.textContent = 'The private AI answered in ' + Math.round(a.seconds) + ' s' +
+      (a.confidence ? ', with ' + a.confidence + ' confidence' : '') +
+      '. It judged the alert on its own, without seeing the knowledge base. Answers were made ahead of time on our private server, not live.';
   };
 
   // ---- actions --------------------------------------------------------------

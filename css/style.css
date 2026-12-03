@@ -205,15 +205,33 @@ a:hover { color: #F0CF7E; }
 .evp-reason { margin: 0; font-size: 14px; font-weight: 600; }
 .evp-note { margin: 0; font-size: 13px; color: var(--muted); font-style: italic; }
 
-/* Private AI's answer, inside "About this event" (Mockup) */
+/* About this event: knowledge base vs private AI, side by side (Mockup) */
 .scen.sim .sim-ai { color: var(--muted); font-size: 12px; }
-.evp-ai { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 6px; }
-.evp-ai h2 { font-size: 16px; }
-.evp-ai-body { display: flex; flex-direction: column; gap: 6px; }
-.evp-agree { font-size: 13px; font-weight: 600; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); }
-.evp-agree.same { color: var(--good); border-color: var(--good); }
-.evp-agree.differs { color: var(--watch); border-color: var(--watch); }
-.evp-shown summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+.evp-verdict { margin: 2px 0; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 6px 12px; border: 1px solid var(--line); }
+.evp-verdict.same { color: var(--good); border-color: var(--good); }
+.evp-verdict.differs { color: var(--watch); border-color: var(--watch); }
+.cmp { display: flex; flex-direction: column; margin-top: 4px; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.cmp-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.cmp-row + .cmp-row { border-top: 1px solid var(--line); }
+.cmp-cell { padding: 8px 14px; min-width: 0; }
+.cmp-cell.ai { border-left: 1px solid var(--line); background: rgba(127, 127, 127, 0.06); }
+.cmp-cell.ai.differs { box-shadow: inset 3px 0 0 var(--watch); }
+.cmp-cell.empty .evp-name { font-size: 14px; font-weight: 600; color: var(--muted); }
+.cmp-heads .cmp-cell { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; padding-bottom: 10px; }
+.cmp-heads b { font-size: 15px; }
+.cmp-sub { font-size: 12px; color: var(--muted); }
+.cmp-cell p { margin: 0; }
+.cmp-cell h3 { margin-top: 0; }
+.cmp-foot { display: flex; flex-direction: column; gap: 4px; }
+.cmp-foot[hidden] { display: none; }
+.evp-shown summary, .evp-more summary { cursor: pointer; font-size: 13px; color: var(--accent); }
 .evp-shown dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 6px 0 0; font-size: 13px; }
 .evp-shown dt { color: var(--muted); }
 .evp-shown dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .cmp-row { grid-template-columns: minmax(0, 1fr); }
+  .cmp-cell.ai { border-left: none; border-top: 1px dashed var(--line); }
+  .cmp-heads { display: none; }
+  .cmp-cell::before { display: block; font-size: 11px; color: var(--muted); content: 'Knowledge base'; }
+  .cmp-cell.ai::before { content: 'Private AI'; }
+}
