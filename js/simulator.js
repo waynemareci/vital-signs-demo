@@ -178,6 +178,26 @@
   // Fire the next entry. start = where the sweep is now. One of the entry's
   // cases is picked at random: its usual answer, or one of the situations
   // its "routine" / "act now" patterns recognise.
+  // Real-time AI response for one simulated event (lab copy only). The server
+  // picks the event's test alert itself; only the rule number and case are sent.
+  // The answer replaces ev.ai when it arrives; the panel redraws by itself.
+  function askRealTime(ev, rule, caseIdx) {
+    ev.ai = { pending: true, started: Date.now() };
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 330000) : null;
+    fetch('/api/ai/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rule: String(rule), 'case': caseIdx }),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        ev.ai = r.ok ? d : { error: d.error || ('The server answered ' + r.status + '.') };
+      });
+    }).catch(function () {
+      ev.ai = { error: 'Couldn’t reach the server, or the private AI took too long.' };
+    }).then(function () { if (timer) clearTimeout(timer); });
+  }
+
   P.simulate = function (start, N) {
     var next = this.simNext();
     if (!next || !next.machine) return null;
@@ -189,6 +209,10 @@
     // The private AI's answer to this same event, if one was generated (js/ai-demo.js).
     var ai = window.AI_DEMO && window.AI_DEMO.items;
     ev.ai = ai ? ai[e.rule + ':' + (pickIdx - 1)] || null : undefined;
+    // On the lab copy (served by wazuh_middleware's vitals_server.py, which
+    // sets window.VITALS_LAB), ask the private AI about this event in real
+    // time instead. The public site never has VITALS_LAB, so nothing changes there.
+    if (window.VITALS_LAB && window.VITALS_LAB.realTimeAI) askRealTime(ev, e.rule, pickIdx - 1);
     var shown = e.title;
     if (e.kind === 'event') {
       // A spike just ahead of the sweep; its Recent-activity line appears as it's drawn.

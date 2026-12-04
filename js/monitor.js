@@ -364,7 +364,9 @@
       kh.append(h('b', null, 'Knowledge base'), h('span', 'cmp-sub', 'the message the dashboard shows today'));
       var ahd = h('div', 'cmp-cell ai');
       ahd.appendChild(h('b', null, 'Private AI'));
-      dom.aiSub = h('span', 'cmp-sub', A ? A.model + (A.think ? ' · reasoning ' + A.think : '')
+      var RT = window.VITALS_LAB && window.VITALS_LAB.realTimeAI;
+      dom.aiSub = h('span', 'cmp-sub', RT ? RT.model + (RT.think ? ' · reasoning ' + RT.think : '') + ' · real-time answers'
+        : A ? A.model + (A.think ? ' · reasoning ' + A.think : '')
         : 'no answers generated yet');
       ahd.appendChild(dom.aiSub);
       cmpHead.append(kh, ahd);
@@ -558,7 +560,10 @@
         dom.simCount = h('span');
         dom.simNext = h('span', 'sim-next');
         sb.append(h('b', null, 'Simulate an event'), dom.simCount, dom.simNext);
-        if (window.AI_DEMO) {
+        var RTS = window.VITALS_LAB && window.VITALS_LAB.realTimeAI;
+        if (RTS) {
+          sb.appendChild(h('span', 'sim-ai', 'Private AI (' + RTS.model + ') is asked in real time for each event'));
+        } else if (window.AI_DEMO) {
           var AD = window.AI_DEMO;
           sb.appendChild(h('span', 'sim-ai', 'With private AI answers (' + AD.model + '): same answer as the knowledge base for ' +
             AD.agree + ' of ' + AD.count + ' events'));
@@ -843,16 +848,27 @@
   P.fillAI = function (se, kbAns) {
     var dom = this.dom, K = dom.cmp, a = se.ai;
     var names = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' };
-    var has = !!a;
+    var has = !!a && !a.pending && !a.error;
     dom.aiFoot.hidden = !has;
     ['answer', 'why', 'meaning', 'check', 'todo'].forEach(function (k) {
       K[k].ai.cell.classList.toggle('empty', !has);
     });
     if (!has) {
-      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this event'
-        : 'No private AI answers yet';
+      var note = '';
+      if (a && a.pending) {
+        K.answer.ai.title.textContent = 'Asking the private AI…';
+        note = 'Waiting for its answer: ' + Math.round((Date.now() - a.started) / 1000) +
+          ' s so far (usually about 25 s).';
+      } else if (a && a.error) {
+        K.answer.ai.title.textContent = 'No answer from the private AI';
+        note = a.error;
+      } else {
+        K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this event'
+          : 'No private AI answers yet';
+      }
       K.answer.ai.answer.textContent = '';
-      ['why', 'meaning'].forEach(function (k) { K[k].ai.text.textContent = ''; });
+      K.why.ai.text.textContent = note;
+      K.meaning.ai.text.textContent = '';
       setList(K.check.ai.list, []);
       setList(K.todo.ai.list, []);
       dom.evpVerdict.hidden = true;
@@ -885,9 +901,11 @@
       if (r[1] === undefined || r[1] === null || r[1] === '') return;
       dom.aiShownBody.append(h('dt', null, r[0]), h('dd', 'mono', String(r[1])));
     });
-    dom.aiFootNote.textContent = 'The private AI answered in ' + Math.round(a.seconds) + ' s' +
-      (a.confidence ? ', with ' + a.confidence + ' confidence' : '') +
-      '. It judged the alert on its own, without seeing the knowledge base. Answers were made ahead of time on our private server, not in real time.';
+    dom.aiFootNote.textContent = 'The private AI answered ' + (a.realtime ? 'just now, ' : '') + 'in ' +
+      Math.round(a.seconds) + ' s' + (a.confidence ? ', with ' + a.confidence + ' confidence' : '') +
+      '. It judged the alert on its own, without seeing the knowledge base. ' + (a.realtime
+        ? 'This answer was produced in real time on our private server and is not saved.'
+        : 'Answers were made ahead of time on our private server, not in real time.');
   };
 
   // ---- actions --------------------------------------------------------------
