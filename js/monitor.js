@@ -887,7 +887,7 @@
     });
     dom.aiFootNote.textContent = 'The private AI answered in ' + Math.round(a.seconds) + ' s' +
       (a.confidence ? ', with ' + a.confidence + ' confidence' : '') +
-      '. It judged the alert on its own, without seeing the knowledge base. Answers were made ahead of time on our private server, not live.';
+      '. It judged the alert on its own, without seeing the knowledge base. Answers were made ahead of time on our private server, not in real time.';
   };
 
   // ---- actions --------------------------------------------------------------
