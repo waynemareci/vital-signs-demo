@@ -31,6 +31,18 @@ Address options:
 
 The live data format is described in [docs/live-data-format.md](docs/live-data-format.md).
 
+## Where the demo runs
+
+| | Public site (securityvitalsigns.mareci.com) | Lab copy (Wazuh server, port 52686) |
+|---|---|---|
+| Site files | this repository's `main`, served by Vercel | the same files, from a clone updated with `git pull` |
+| `/api/latest` | `api/latest.js` reads Upstash | wazuh_middleware's `vitals_server.py`, built from the middleware |
+
+The site files are never edited on the lab copy: every change comes through
+this repository (branch, Vercel preview, merge), so both places run the same
+page. Only the delivery of the Live data differs; both follow
+`docs/live-data-format.md`. The lab copy's `/health` shows which commit it runs.
+
 ## Files
 
 ```

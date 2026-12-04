@@ -8,6 +8,11 @@
 // answer for 15 seconds, so however many people are watching, Redis is read
 // at most a few times a minute.
 //
+// The lab copy of the demo (port 52686 on the Wazuh server) answers
+// /api/latest with wazuh_middleware's vitals_server.py instead, built from the
+// middleware without Upstash. Both must return the format in
+// docs/live-data-format.md - change them together.
+//
 // Older publishers wrote the whole 15 minutes into one key,
 // vitalsigns:latest; that is still read when no slots exist yet.
 //

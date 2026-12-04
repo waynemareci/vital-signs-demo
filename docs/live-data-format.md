@@ -5,7 +5,21 @@ What `GET /api/latest` returns to the Live view, and what `demo_publisher.py`
 **snapshot** every 15 seconds; the site keeps the last 60 (15 minutes) so a new
 visitor sees a full trace and recent activity straight away.
 
-## How it's stored
+## Who delivers it
+
+The demo runs in two places, and both deliver exactly this format:
+
+| | Public site (Vercel) | Lab copy on the Wazuh server (port 52686) |
+|---|---|---|
+| `/api/latest` answered by | `api/latest.js` (this repository) | `vitals_server.py` (wazuh_middleware) |
+| Snapshots come from | Upstash, written by `demo_publisher.py` | built on the server by the same code (`demo_publisher.Publisher.build`), kept in memory |
+
+**Any change to this format updates this document, `api/latest.js` and
+`vitals_server.py` together**, with commit messages that mention each other.
+`vitals_server.py --check` builds one snapshot and checks it against this
+format.
+
+## How it's stored (public site)
 
 Each snapshot is written on its own into one of 60 numbered Upstash Redis
 keys, `vitalsigns:snap:0` … `vitalsigns:snap:59` (slot = `seq` mod 60), so a
