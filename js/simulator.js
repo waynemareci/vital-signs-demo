@@ -184,7 +184,7 @@
   function askRealTime(ev, rule, caseIdx) {
     ev.ai = { pending: true, started: Date.now() };
     var ctl = window.AbortController ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 330000) : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 630000) : null;
     fetch('/api/ai/ask', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ rule: String(rule), 'case': caseIdx }),

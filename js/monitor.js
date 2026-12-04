@@ -858,7 +858,7 @@
       if (a && a.pending) {
         K.answer.ai.title.textContent = 'Asking the private AI…';
         note = 'Waiting for its answer: ' + Math.round((Date.now() - a.started) / 1000) +
-          ' s so far (usually about 25 s).';
+          ' s so far (usually about 25 s; the first one after a quiet spell can take a few minutes while the AI loads).';
       } else if (a && a.error) {
         K.answer.ai.title.textContent = 'No answer from the private AI';
         note = a.error;
