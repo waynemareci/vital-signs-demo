@@ -878,9 +878,12 @@
     var same = a.answer === se.answer;
     dom.evpVerdict.hidden = false;
     dom.evpVerdict.className = 'evp-verdict ' + (same ? 'same' : 'differs');
+    // The AI's own risk rating, 1-10, where the answer has one
+    var risk = (typeof a.risk === 'number') ? 'risk ' + a.risk + ' of 10' : '';
     dom.evpVerdict.textContent = same
-      ? '✓ Same answer: both say ' + kbAns
-      : '≠ Different answers: the knowledge base says ' + kbAns + ', the private AI says ' + names[a.answer];
+      ? '✓ Same answer: both say ' + kbAns + (risk ? ' (the private AI says ' + risk + ')' : '')
+      : '≠ Different answers: the knowledge base says ' + kbAns + ', the private AI says ' + names[a.answer] +
+        (risk ? ', ' + risk : '');
     K.answer.ai.cell.classList.toggle('differs', !same);
     K.answer.ai.title.textContent = a.title;
     K.answer.ai.answer.textContent = names[a.answer];

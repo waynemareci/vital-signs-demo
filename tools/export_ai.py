@@ -85,7 +85,7 @@ def main():
             differ.append(f'{it["rule"]}:{case} (server KB {it["kb_answer"]}, Mockup copy {mockup_answer})')
         ai = it["ai"]
         items[f'{it["rule"]}:{case}'] = {
-            "title": ai["title"], "answer": ai["answer"], "kind": ai.get("kind"),
+            "title": ai["title"], "answer": ai["answer"], "risk": ai.get("risk"), "kind": ai.get("kind"),
             "why": ai["why"], "meaning": ai["meaning"],
             "check": ai.get("what_to_check", []), "todo": ai.get("what_to_do", []),
             "confidence": ai.get("confidence"), "seconds": it["seconds"],
