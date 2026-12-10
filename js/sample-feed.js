@@ -48,13 +48,13 @@
       else if (/^Test PC/.test(m.name) && R() < 0.004) { m.online = false; m.downFor = 4; m.downAt = at; }
       if (!m.online) return;
       var pool = m.name === 'Server 1' ? ROUTINE.linux : ROUTINE.windows;
-      if (R() < 0.35) { var r = pool[Math.floor(R() * pool.length)]; item(m, 'event', r[1], 'none', r[0]); }
-      if (R() < 0.04) item(m, 'event', 7, 'watch', 'Several failed sign-ins in a row');
-      if (R() < 0.02) item(m, 'event', 8, 'watch', 'Program started from an unusual folder');
-      if (R() < 0.006) item(m, 'event', 10, 'act', 'Failed sign-ins from outside your network');
+      if (R() < 0.35) { var r = pool[Math.floor(R() * pool.length)]; item(m, 'activity', r[1], 'none', r[0]); }
+      if (R() < 0.04) item(m, 'activity', 7, 'watch', 'Several failed sign-ins in a row');
+      if (R() < 0.02) item(m, 'activity', 8, 'watch', 'Program started from an unusual folder');
+      if (R() < 0.006) item(m, 'activity', 10, 'act', 'Failed sign-ins from outside your network');
       // Now and then a machine catches up after being away: a burst of
       // routine alerts arriving together, combined into one line.
-      if (R() < 0.004) item(m, 'event', 3, 'none', 'A program started', 120 + Math.floor(R() * 600));
+      if (R() < 0.004) item(m, 'activity', 3, 'none', 'A program started', 120 + Math.floor(R() * 600));
       if (R() < 0.01) { m.open += 1; item(m, 'exposure', 7, 'watch', 'Security check failed: a weak setting was found'); }
       else if (R() < 0.01 && m.open > 3) { m.open -= 1; item(m, 'exposure', 3, 'good', 'An out-of-date program was updated'); }
     });

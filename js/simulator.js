@@ -78,7 +78,7 @@
     ];
     this.scenario = 'quiet';
     this.malwareFired = false;
-    // "Simulate an event": walks through every knowledge-base entry
+    // "Simulate an alert": walks through every knowledge-base entry
     // (js/kb-demo.js) once per round, in an order shuffled once per visit,
     // each on a machine picked at random.
     this.kb = (window.KB_DEMO || []).slice();
@@ -87,11 +87,11 @@
       this.kb[k] = this.kb[j]; this.kb[j] = tmp;
     }
     this.simDone = 0;
-    this.simEvent = null;            // the last simulated event, for its detail panel
+    this.simAlert = null;            // the last simulated alert, for its detail panel
     this.simNextMachine = null;
     this.log = [];
     this.logId = 0;
-    this.sweepEvents = [];
+    this.sweepActivity = [];
     this.tickNo = 0;
     this.lastUpdate = new Date();
   }
@@ -119,12 +119,12 @@
     var self = this, R = Math.random;
     this.tickNo += 1;
     this.lastUpdate = new Date();
-    this.sweepEvents = this.sweepEvents.filter(function (e) { return start > 0 && e.idx < start; });
+    this.sweepActivity = this.sweepActivity.filter(function (e) { return start > 0 && e.idx < start; });
     var s = this.scenario;
     var lo = start + 6, hi = N - 8;
     function add(m, level, verdict, text) {
       if (hi <= lo) return;
-      self.sweepEvents.push({ m: m, idx: lo + Math.floor(R() * (hi - lo)), level: level, verdict: verdict, text: text, fired: false });
+      self.sweepActivity.push({ m: m, idx: lo + Math.floor(R() * (hi - lo)), level: level, verdict: verdict, text: text, fired: false });
     }
     function routine() { return ROUTINE[Math.floor(R() * ROUTINE.length)]; }
 
@@ -158,7 +158,7 @@
     });
   };
 
-  // ---- Simulate an event ----------------------------------------------------
+  // ---- Simulate an alert ----------------------------------------------------
   P.simNext = function () {
     if (!this.kb.length) return null;
     if (!this.simNextMachine || !this.machineById(this.simNextMachine).online) this.pickSimMachine();
@@ -178,8 +178,8 @@
   // Fire the next entry. start = where the sweep is now. One of the entry's
   // cases is picked at random: its usual answer, or one of the situations
   // its "routine" / "act now" patterns recognise.
-  // Real-time AI response for one simulated event (lab copy only). The server
-  // picks the event's test alert itself; only the rule number and case are sent.
+  // Real-time AI response for one simulated alert (lab copy only). The server
+  // picks the test alert itself; only the rule number and case are sent.
   // The answer replaces ev.ai when it arrives; the panel redraws by itself.
   function askRealTime(ev, rule, caseIdx) {
     ev.ai = { pending: true, started: Date.now() };
@@ -206,17 +206,17 @@
     var pickIdx = Math.floor(Math.random() * options.length), pick = options[pickIdx];
     var ev = { entry: e, m: m.id, answer: pick.answer, reason: pick.reason, t: Date.now(),
                n: next.done + 1, total: next.total };
-    // The private AI's answer to this same event, if one was generated (js/ai-demo.js).
+    // The private AI's answer to this same alert, if one was generated (js/ai-demo.js).
     var ai = window.AI_DEMO && window.AI_DEMO.items;
     ev.ai = ai ? ai[e.rule + ':' + (pickIdx - 1)] || null : undefined;
     // On the lab copy (served by wazuh_middleware's vitals_server.py, which
-    // sets window.VITALS_LAB), ask the private AI about this event in real
+    // sets window.VITALS_LAB), ask the private AI about this alert in real
     // time instead. The public site never has VITALS_LAB, so nothing changes there.
     if (window.VITALS_LAB && window.VITALS_LAB.realTimeAI) askRealTime(ev, e.rule, pickIdx - 1);
     var shown = e.title;
-    if (e.kind === 'event') {
+    if (e.kind === 'activity') {
       // A spike just ahead of the sweep; its Recent-activity line appears as it's drawn.
-      this.sweepEvents.push({ m: m.id, idx: Math.min(N - 1, start + 4), level: e.level,
+      this.sweepActivity.push({ m: m.id, idx: Math.min(N - 1, start + 4), level: e.level,
                               verdict: pick.answer, text: shown, fired: false });
     } else if (e.kind === 'exposure') {
       // An opening found (or, for "no action needed", one closed).
@@ -228,7 +228,7 @@
       // Health: no Health line in the Mockup, so it's listed and explained only.
       this.addLog(m.id, 'health', pick.answer === 'none' ? 'none' : pick.answer, shown);
     }
-    this.simEvent = ev;
+    this.simAlert = ev;
     this.simDone += 1;
     this.pickSimMachine();
     return ev;
