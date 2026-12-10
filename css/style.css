@@ -187,7 +187,7 @@ a:hover { color: #F0CF7E; }
   .row .x { white-space: normal; }
 }
 
-/* Simulate activity (Mockup) */
+/* Simulate an alert (Mockup) */
 .scen.sim { border: 1px dashed var(--accent); }
 .scen.sim b { color: var(--accent); }
 .scen.sim .sim-next { color: var(--text); font-family: var(--mono); font-size: 12px; }
@@ -205,7 +205,7 @@ a:hover { color: #F0CF7E; }
 .evp-reason { margin: 0; font-size: 14px; font-weight: 600; }
 .evp-note { margin: 0; font-size: 13px; color: var(--muted); font-style: italic; }
 
-/* About this activity: knowledge base vs private AI, side by side (Mockup) */
+/* About this alert: knowledge base vs private AI, side by side (Mockup) */
 .scen.sim .sim-ai { color: var(--muted); font-size: 12px; }
 .evp-verdict { margin: 2px 0; font-size: 14px; font-weight: 700; border-radius: 8px; padding: 6px 12px; border: 1px solid var(--line); }
 .evp-verdict.same { color: var(--good); border-color: var(--good); }

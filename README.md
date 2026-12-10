@@ -58,11 +58,11 @@ docs/             the live data format
 
 No build step and no dependencies: it is plain HTML, CSS and JavaScript.
 
-## Simulate activity (Mockup)
+## Simulate an alert (Mockup)
 
-The Mockup's "Simulate activity" button walks through the middleware's
+The Mockup's "Simulate an alert" button walks through the middleware's
 rule knowledge base, one entry per click on a machine picked at random,
-and opens that machine with an "About this activity" panel: the entry's
+and opens that machine with an "About this alert" panel: the entry's
 plain-language explanation, a randomly chosen answer (its usual one, or one
 of the cases its routine / act-now patterns recognise), and what to check
 and do. The entries live in `js/kb-demo.js`, a cleaned-up copy made by:
@@ -72,7 +72,7 @@ and do. The entries live in `js/kb-demo.js`, a cleaned-up copy made by:
 Run it again after the knowledge base changes and commit `js/kb-demo.js`.
 
 The same panel can show the team's private AI model's own answer to each
-simulated activity, beside the knowledge base's (agreement marked). The answers
+simulated alert, beside the knowledge base's (agreement marked). The answers
 are made ahead of time on the Wazuh server by `ai_eval.py` (wazuh_middleware),
 from lab alerts with every name and address swapped, then copied in with:
 

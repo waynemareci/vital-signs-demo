@@ -78,7 +78,7 @@
     ];
     this.scenario = 'quiet';
     this.malwareFired = false;
-    // "Simulate activity": walks through every knowledge-base entry
+    // "Simulate an alert": walks through every knowledge-base entry
     // (js/kb-demo.js) once per round, in an order shuffled once per visit,
     // each on a machine picked at random.
     this.kb = (window.KB_DEMO || []).slice();
@@ -87,7 +87,7 @@
       this.kb[k] = this.kb[j]; this.kb[j] = tmp;
     }
     this.simDone = 0;
-    this.simActivity = null;            // the last simulated activity, for its detail panel
+    this.simAlert = null;            // the last simulated alert, for its detail panel
     this.simNextMachine = null;
     this.log = [];
     this.logId = 0;
@@ -158,7 +158,7 @@
     });
   };
 
-  // ---- Simulate activity -----------------------------------------------------
+  // ---- Simulate an alert ----------------------------------------------------
   P.simNext = function () {
     if (!this.kb.length) return null;
     if (!this.simNextMachine || !this.machineById(this.simNextMachine).online) this.pickSimMachine();
@@ -186,7 +186,7 @@
     var pickIdx = Math.floor(Math.random() * options.length), pick = options[pickIdx];
     var ev = { entry: e, m: m.id, answer: pick.answer, reason: pick.reason, t: Date.now(),
                n: next.done + 1, total: next.total };
-    // The private AI's answer to this same activity, if one was generated (js/ai-demo.js).
+    // The private AI's answer to this same alert, if one was generated (js/ai-demo.js).
     var ai = window.AI_DEMO && window.AI_DEMO.items;
     ev.ai = ai ? ai[e.rule + ':' + (pickIdx - 1)] || null : undefined;
     var shown = e.title;
@@ -204,7 +204,7 @@
       // Health: no Health line in the Mockup, so it's listed and explained only.
       this.addLog(m.id, 'health', pick.answer === 'none' ? 'none' : pick.answer, shown);
     }
-    this.simActivity = ev;
+    this.simAlert = ev;
     this.simDone += 1;
     this.pickSimMachine();
     return ev;

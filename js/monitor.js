@@ -332,20 +332,20 @@
     cols.append(c1, c2);
     dom.why.append(wh, dom.whyLast, dom.whyCause, dom.whyDetail, cols);
 
-    // "About this activity" - the knowledge base's explanation of the last
-    // simulated activity, shown on that machine's screen (Mockup only)
+    // "About this alert" - the knowledge base's explanation of the last
+    // simulated alert, shown on that machine's screen (Mockup only)
     if (model.kb && model.kb.length) {
       var ep = dom.evp = h('section', 'why evp');
       ep.setAttribute('aria-live', 'polite');
       ep.hidden = true;
       var eh = h('div', 'why-head');
-      eh.appendChild(h('h2', null, 'About this activity'));
+      eh.appendChild(h('h2', null, 'About this alert'));
       dom.evpRule = h('span', 'evp-tag mono');
       dom.evpKind = h('span', 'evp-tag');
-      var sim = h('span', 'why-sim', 'Simulated activity');
+      var sim = h('span', 'why-sim', 'Simulated alert');
       var x = h('button', 'evp-close', 'Close');
       x.type = 'button';
-      x.addEventListener('click', function () { if (model.simActivity) model.simActivity.closed = true; self.updatePanels(); });
+      x.addEventListener('click', function () { if (model.simAlert) model.simAlert.closed = true; self.updatePanels(); });
       var tags = h('div', 'evp-tags');
       tags.append(dom.evpRule, dom.evpKind, sim, x);
       eh.appendChild(tags);
@@ -557,13 +557,13 @@
         sb.type = 'button';
         dom.simCount = h('span');
         dom.simNext = h('span', 'sim-next');
-        sb.append(h('b', null, 'Simulate activity'), dom.simCount, dom.simNext);
+        sb.append(h('b', null, 'Simulate an alert'), dom.simCount, dom.simNext);
         if (window.AI_DEMO) {
           var AD = window.AI_DEMO;
           sb.appendChild(h('span', 'sim-ai', 'With private AI answers (' + AD.model + '): same answer as the knowledge base for ' +
-            AD.agree + ' of ' + AD.count + ' activities'));
+            AD.agree + ' of ' + AD.count + ' alerts'));
         }
-        sb.addEventListener('click', function () { self.simulateActivity(); });
+        sb.addEventListener('click', function () { self.simulateAlert(); });
         btns.appendChild(sb);
       }
       dom.scen = {};
@@ -785,7 +785,7 @@
       row.parts.b.style.color = colorOf(l.verdict) || '';
     });
 
-    // Simulate activity: the card and the detail panel
+    // Simulate an alert: the card and the detail panel
     if (dom.simBtn) {
       var nx = model.simNext();
       var done = nx ? nx.done : 0, total = nx ? nx.total : 0;
@@ -795,7 +795,7 @@
         : 'Every machine is offline';
       dom.simBtn.disabled = !(nx && nx.machine);
     }
-    var se = model.simActivity;
+    var se = model.simAlert;
     if (dom.evp) {
       var showEv = se && !se.closed && this.view.type === 'machine' && this.view.id === se.m;
       dom.evp.hidden = !showEv;
@@ -805,7 +805,7 @@
         dom.evp.className = 'why evp ' + (se.answer === 'act' ? 'ev-act' : se.answer === 'watch' ? 'ev-watch' : 'ev-none');
         dom.evpRule.textContent = 'Rule ' + e.rule;
         dom.evpKind.textContent = kindName[e.kind] + ' · level ' + e.level;
-        dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · activity ' + se.n + ' of ' + se.total;
+        dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · alert ' + se.n + ' of ' + se.total;
         var K = dom.cmp;
         K.answer.kb.title.textContent = e.title;
         K.answer.kb.answer.textContent = ans;
@@ -839,7 +839,7 @@
     }
   };
 
-  // The private AI's side of the comparison in "About this activity".
+  // The private AI's side of the comparison in "About this alert".
   P.fillAI = function (se, kbAns) {
     var dom = this.dom, K = dom.cmp, a = se.ai;
     var names = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' };
@@ -849,7 +849,7 @@
       K[k].ai.cell.classList.toggle('empty', !has);
     });
     if (!has) {
-      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this activity'
+      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this alert'
         : 'No private AI answers yet';
       K.answer.ai.answer.textContent = '';
       ['why', 'meaning'].forEach(function (k) { K[k].ai.text.textContent = ''; });
@@ -900,7 +900,7 @@
   };
 
   // Fire the next knowledge-base entry and open that machine's screen.
-  P.simulateActivity = function () {
+  P.simulateAlert = function () {
     var ev = this.model.simulate(this.cursor, N);
     if (!ev) return;
     this.setView({ type: 'machine', id: ev.m });
