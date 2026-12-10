@@ -1,8 +1,8 @@
 /*
  * app.js - the Mockup | Live switch, and the Live view's data feed.
  *
- * #mockup (default): the monitor fed by the simulator, Events and Exposure.
- * #live: the monitor fed by /api/latest, Events, Exposure and Health, one
+ * #mockup (default): the monitor fed by the simulator, Activity and Exposure.
+ * #live: the monitor fed by /api/latest, Activity, Exposure and Health, one
  *        card per machine. If the feed isn't there yet, the page says so and
  *        offers a clearly labelled preview with sample data.
  *
@@ -18,7 +18,7 @@
 
   // ---- Mockup ----------------------------------------------------------
   var mockup = new VitalMonitor(document.getElementById('mockup-monitor'), new Simulator(), {
-    lanes: ['events', 'exposure'],
+    lanes: ['activity', 'exposure'],
     sweepSeconds: sweep
   });
 
@@ -88,7 +88,7 @@
   function buildMonitor() {
     if (live.monitor) live.monitor.destroy();
     live.monitor = new VitalMonitor(el.root, live.model, {
-      lanes: ['events', 'exposure', 'health'],
+      lanes: ['activity', 'exposure', 'health'],
       sweepSeconds: live.model.interval
     });
     if (live.shown) live.monitor.start();

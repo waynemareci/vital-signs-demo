@@ -1,12 +1,12 @@
 /*
  * monitor.js - the "bedside monitor" engine.
  *
- * Draws up to three traces (Events, Exposure, Health) that sweep across the
+ * Draws up to three traces (Activity, Exposure, Health) that sweep across the
  * screen like a patient monitor, plus the alarm banner, machine cards, recent
  * activity and (for the mockup) the situation buttons.
  *
  * The engine knows nothing about where data comes from. It is handed a
- * "model" object that holds machines, groups, a log and the events planned
+ * "model" object that holds machines, groups, a log and the activity planned
  * for the current sweep. The mockup's model is the simulator (simulator.js);
  * the live view will get a model fed by real data.
  *
@@ -25,8 +25,8 @@
   var COLORS = { act: '#FF5D73', watch: '#F5B841', good: '#3DDC97' };
 
   var LANE_DEFS = {
-    events: {
-      name: 'EVENTS', color: '#DCE6F2', unit: 'events in the last 15 min',
+    activity: {
+      name: 'ACTIVITY', color: '#DCE6F2', unit: 'activity in the last 15 min',
       desc: 'Something happened. Spike height shows how serious.'
     },
     exposure: {
@@ -109,12 +109,12 @@
     opts = opts || {};
     this.root = root;
     this.model = model;
-    this.lanes = opts.lanes || ['events', 'exposure', 'health'];
+    this.lanes = opts.lanes || ['activity', 'exposure', 'health'];
     this.sweep = Math.min(60, Math.max(5, Number(opts.sweepSeconds) || 15));
     this.view = { type: 'all' };
     this.cursor = 0;
     this.acc = 0;
-    this.buf = { events: new Array(N), exposure: new Array(N), health: new Array(N) };
+    this.buf = { activity: new Array(N), exposure: new Array(N), health: new Array(N) };
     this.timers = [];
     // No clusters (the Live view): show every machine's card directly.
     this.flat = !model.groups || model.groups.length === 0;
@@ -165,9 +165,9 @@
       hs = { v: (dropped ? 0 : ecg(i % 40)) + nz(), c: frac > 0 ? (critOff ? 'act' : 'watch') : (back ? 'good' : 'base') };
     }
 
-    // Events: a spike per alert; height = Wazuh level, colour = answer.
+    // Activity: a spike per alert; height = Wazuh level, colour = answer.
     var ev = nz() * 0.6, best = 0;
-    model.sweepEvents.forEach(function (e) {
+    model.sweepActivity.forEach(function (e) {
       if (!ids[e.m]) return;
       if (prefill && e.idx >= self.cursor) return;
       var d = i - e.idx;
@@ -187,21 +187,21 @@
 
     return {
       health: hs,
-      events: { v: ev, c: ['base', 'watch', 'act'][best] },
+      activity: { v: ev, c: ['base', 'watch', 'act'][best] },
       exposure: { v: 0.08 + lvl * 0.55 + 0.22 * pl + nz() * 0.3, c: trend < -0.01 ? 'good' : (trend > 0.01 ? 'watch' : 'base') }
     };
   };
 
   P.store = function (i, smp) {
     this.buf.health[i] = smp.health;
-    this.buf.events[i] = smp.events;
+    this.buf.activity[i] = smp.activity;
     this.buf.exposure[i] = smp.exposure;
   };
 
   P.writeSample = function (i) {
     var model = this.model;
-    model.sweepEvents.forEach(function (e) {
-      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'event', e.verdict, e.text, e.t, e.n); }
+    model.sweepActivity.forEach(function (e) {
+      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'activity', e.verdict, e.text, e.t, e.n); }
     });
     this.store(i, this.sample(i, false));
   };
@@ -230,7 +230,7 @@
   P.buildPath = function (arr, key) {
     var c = this.cursor;
     var map = key === 'health' ? function (v) { return 68 - v * 58; }
-      : key === 'events' ? function (v) { return 84 - v * 72; }
+      : key === 'activity' ? function (v) { return 84 - v * 72; }
       : function (v) { return 94 - v * 84; };
     var d = { base: '', watch: '', act: '', good: '' };
     var prev = null;
@@ -332,20 +332,20 @@
     cols.append(c1, c2);
     dom.why.append(wh, dom.whyLast, dom.whyCause, dom.whyDetail, cols);
 
-    // "About this event" - the knowledge base's explanation of the last
-    // simulated event, shown on that machine's screen (Mockup only)
+    // "About this alert" - the knowledge base's explanation of the last
+    // simulated alert, shown on that machine's screen (Mockup only)
     if (model.kb && model.kb.length) {
       var ep = dom.evp = h('section', 'why evp');
       ep.setAttribute('aria-live', 'polite');
       ep.hidden = true;
       var eh = h('div', 'why-head');
-      eh.appendChild(h('h2', null, 'About this event'));
+      eh.appendChild(h('h2', null, 'About this alert'));
       dom.evpRule = h('span', 'evp-tag mono');
       dom.evpKind = h('span', 'evp-tag');
-      var sim = h('span', 'why-sim', 'Simulated event');
+      var sim = h('span', 'why-sim', 'Simulated alert');
       var x = h('button', 'evp-close', 'Close');
       x.type = 'button';
-      x.addEventListener('click', function () { if (model.simEvent) model.simEvent.closed = true; self.updatePanels(); });
+      x.addEventListener('click', function () { if (model.simAlert) model.simAlert.closed = true; self.updatePanels(); });
       var tags = h('div', 'evp-tags');
       tags.append(dom.evpRule, dom.evpKind, sim, x);
       eh.appendChild(tags);
@@ -459,7 +459,7 @@
       dom.lanes[key] = { svg: svg, cur: cur, paths: paths, value: value, state: state };
     });
     var legend = h('div', 'legend');
-    [['Normal', LANE_DEFS.events.color], ['Improving or back to normal', COLORS.good],
+    [['Normal', LANE_DEFS.activity.color], ['Improving or back to normal', COLORS.good],
      ['Keep an eye on it', COLORS.watch], ['Act now', COLORS.act]].forEach(function (x) {
       var sp = h('span'); var i = h('i'); i.style.background = x[1]; sp.append(i, x[0]); legend.appendChild(sp);
     });
@@ -557,13 +557,13 @@
         sb.type = 'button';
         dom.simCount = h('span');
         dom.simNext = h('span', 'sim-next');
-        sb.append(h('b', null, 'Simulate an event'), dom.simCount, dom.simNext);
+        sb.append(h('b', null, 'Simulate an alert'), dom.simCount, dom.simNext);
         if (window.AI_DEMO) {
           var AD = window.AI_DEMO;
           sb.appendChild(h('span', 'sim-ai', 'With private AI answers (' + AD.model + '): same answer as the knowledge base for ' +
-            AD.agree + ' of ' + AD.count + ' events'));
+            AD.agree + ' of ' + AD.count + ' alerts'));
         }
-        sb.addEventListener('click', function () { self.simulateEvent(); });
+        sb.addEventListener('click', function () { self.simulateAlert(); });
         btns.appendChild(sb);
       }
       dom.scen = {};
@@ -615,7 +615,7 @@
   // ---- text panels ------------------------------------------------------------
   P.updatePanels = function () {
     var self = this, model = this.model, dom = this.dom;
-    var kindName = { event: 'Event', health: 'Health', exposure: 'Exposure' };
+    var kindName = { activity: 'Activity', health: 'Health', exposure: 'Exposure' };
     var ms = this.scopeMachines();
     var ids = {};
     ms.forEach(function (m) { ids[m.id] = true; });
@@ -636,14 +636,14 @@
     else if (ms.some(function (m) { return self.backOnline(m); })) { hState = 'good'; hLabel = 'Back to normal'; }
     readouts.health = { value: rep + '/' + total, state: hState, label: hLabel };
 
-    var evRecent = recent.filter(function (l) { return l.kind === 'event'; });
+    var evRecent = recent.filter(function (l) { return l.kind === 'activity'; });
     var eState = evRecent.some(function (l) { return l.verdict === 'act'; }) ? 'act'
       : evRecent.some(function (l) { return l.verdict === 'watch'; }) ? 'watch' : 'calm';
     // A combined line counts as the number of alerts it stands for.
     var ev15 = model.log.reduce(function (sum, l) {
-      return sum + (l.kind === 'event' && ids[l.m] && now - l.t < 900000 ? (l.n || 1) : 0);
+      return sum + (l.kind === 'activity' && ids[l.m] && now - l.t < 900000 ? (l.n || 1) : 0);
     }, 0);
-    readouts.events = { value: String(ev15), state: eState, label: { act: 'Act now', watch: 'Keep an eye on it', calm: 'Quiet' }[eState] };
+    readouts.activity = { value: String(ev15), state: eState, label: { act: 'Act now', watch: 'Keep an eye on it', calm: 'Quiet' }[eState] };
 
     var expTot = 0, trend = 0;
     ms.forEach(function (m) { expTot += m.expTarget; trend += m.expTarget - m.expPrev; });
@@ -719,7 +719,7 @@
     var openGroup = this.flat ? '' : (this.view.type === 'all' ? null : ms[0].group);
     var evCount = {};
     model.log.forEach(function (l) {
-      if (l.kind === 'event' && now - l.t < 900000) evCount[l.m] = (evCount[l.m] || 0) + (l.n || 1);
+      if (l.kind === 'activity' && now - l.t < 900000) evCount[l.m] = (evCount[l.m] || 0) + (l.n || 1);
     });
     var agg = {};
     model.groups.forEach(function (g) { agg[g.id] = { worst: 'calm', rep: 0, ev: 0, open: 0, counts: { act: 0, watch: 0, good: 0, calm: 0 } }; });
@@ -747,7 +747,7 @@
         c.stats.textContent = (m.lastSeen ? 'Last heard ' + agoText(m.lastSeen) : '') +
           (m.lastSeen && m.why && m.why.cause ? ' · ' : '') + (m.why && m.why.cause ? m.why.cause : '');
       } else {
-        c.stats.textContent = evc + (evc === 1 ? ' event · ' : ' events · ') + Math.round(m.expTarget) + ' open';
+        c.stats.textContent = evc + ' activity · ' + Math.round(m.expTarget) + ' open';
       }
     });
     model.groups.forEach(function (g) {
@@ -760,7 +760,7 @@
       G.label.textContent = (st === 'act' || st === 'watch') && a.counts[st] > 1 ? groupText[st] + ' (' + a.counts[st] + ')' : groupText[st];
       G.status.style.color = colorOf(st) || LANE_DEFS.health.color;
       G.stats.textContent = total + ' machines · ' + (a.rep === total ? 'all reporting' : a.rep + ' reporting');
-      G.stats2.textContent = a.ev + (a.ev === 1 ? ' event · ' : ' events · ') + a.open + ' open';
+      G.stats2.textContent = a.ev + ' activity · ' + a.open + ' open';
     });
     dom.detail.hidden = openGroup === null;
     if (openGroup) {
@@ -785,7 +785,7 @@
       row.parts.b.style.color = colorOf(l.verdict) || '';
     });
 
-    // Simulate an event: the card and the detail panel
+    // Simulate an alert: the card and the detail panel
     if (dom.simBtn) {
       var nx = model.simNext();
       var done = nx ? nx.done : 0, total = nx ? nx.total : 0;
@@ -795,7 +795,7 @@
         : 'Every machine is offline';
       dom.simBtn.disabled = !(nx && nx.machine);
     }
-    var se = model.simEvent;
+    var se = model.simAlert;
     if (dom.evp) {
       var showEv = se && !se.closed && this.view.type === 'machine' && this.view.id === se.m;
       dom.evp.hidden = !showEv;
@@ -805,7 +805,7 @@
         dom.evp.className = 'why evp ' + (se.answer === 'act' ? 'ev-act' : se.answer === 'watch' ? 'ev-watch' : 'ev-none');
         dom.evpRule.textContent = 'Rule ' + e.rule;
         dom.evpKind.textContent = kindName[e.kind] + ' · level ' + e.level;
-        dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · event ' + se.n + ' of ' + se.total;
+        dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · alert ' + se.n + ' of ' + se.total;
         var K = dom.cmp;
         K.answer.kb.title.textContent = e.title;
         K.answer.kb.answer.textContent = ans;
@@ -839,7 +839,7 @@
     }
   };
 
-  // The private AI's side of the comparison in "About this event".
+  // The private AI's side of the comparison in "About this alert".
   P.fillAI = function (se, kbAns) {
     var dom = this.dom, K = dom.cmp, a = se.ai;
     var names = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' };
@@ -849,7 +849,7 @@
       K[k].ai.cell.classList.toggle('empty', !has);
     });
     if (!has) {
-      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this event'
+      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this alert'
         : 'No private AI answers yet';
       K.answer.ai.answer.textContent = '';
       ['why', 'meaning'].forEach(function (k) { K[k].ai.text.textContent = ''; });
@@ -900,7 +900,7 @@
   };
 
   // Fire the next knowledge-base entry and open that machine's screen.
-  P.simulateEvent = function () {
+  P.simulateAlert = function () {
     var ev = this.model.simulate(this.cursor, N);
     if (!ev) return;
     this.setView({ type: 'machine', id: ev.m });
