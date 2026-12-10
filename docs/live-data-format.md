@@ -122,7 +122,7 @@ servers are marked critical).
 | `machine` | The machine's name, as in `machines` |
 | `kind` | `activity`, `exposure` or `health` (the knowledge base's signal kind). `event` is the old name for `activity` (before 10 Dec 2026); the site still reads it as `activity` |
 | `level` | Wazuh level 0–15 (the highest, for a combined line); sets the spike height on the Activity line |
-| `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N alerts |
+| `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N activity |
 | `answer` | `none` (no action needed), `watch` (keep an eye on it), `act` (act now), or `good` (an exposure fixed) |
 | `title` | Plain-language title from the knowledge base |
 

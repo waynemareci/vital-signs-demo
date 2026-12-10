@@ -6,7 +6,7 @@
  * activity and (for the mockup) the situation buttons.
  *
  * The engine knows nothing about where data comes from. It is handed a
- * "model" object that holds machines, groups, a log and the alerts planned
+ * "model" object that holds machines, groups, a log and the activity planned
  * for the current sweep. The mockup's model is the simulator (simulator.js);
  * the live view will get a model fed by real data.
  *
@@ -26,8 +26,8 @@
 
   var LANE_DEFS = {
     activity: {
-      name: 'ACTIVITY', color: '#DCE6F2', unit: 'alerts in the last 15 min',
-      desc: 'Something happened: one spike per alert. Height shows how serious.'
+      name: 'ACTIVITY', color: '#DCE6F2', unit: 'activity in the last 15 min',
+      desc: 'Something happened. Spike height shows how serious.'
     },
     exposure: {
       name: 'EXPOSURE', color: '#B9A3FF', unit: 'open issues',
@@ -167,7 +167,7 @@
 
     // Activity: a spike per alert; height = Wazuh level, colour = answer.
     var ev = nz() * 0.6, best = 0;
-    model.sweepAlerts.forEach(function (e) {
+    model.sweepActivity.forEach(function (e) {
       if (!ids[e.m]) return;
       if (prefill && e.idx >= self.cursor) return;
       var d = i - e.idx;
@@ -200,7 +200,7 @@
 
   P.writeSample = function (i) {
     var model = this.model;
-    model.sweepAlerts.forEach(function (e) {
+    model.sweepActivity.forEach(function (e) {
       if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'activity', e.verdict, e.text, e.t, e.n); }
     });
     this.store(i, this.sample(i, false));
@@ -332,20 +332,20 @@
     cols.append(c1, c2);
     dom.why.append(wh, dom.whyLast, dom.whyCause, dom.whyDetail, cols);
 
-    // "About this alert" - the knowledge base's explanation of the last
-    // simulated alert, shown on that machine's screen (Mockup only)
+    // "About this activity" - the knowledge base's explanation of the last
+    // simulated activity, shown on that machine's screen (Mockup only)
     if (model.kb && model.kb.length) {
       var ep = dom.evp = h('section', 'why evp');
       ep.setAttribute('aria-live', 'polite');
       ep.hidden = true;
       var eh = h('div', 'why-head');
-      eh.appendChild(h('h2', null, 'About this alert'));
+      eh.appendChild(h('h2', null, 'About this activity'));
       dom.evpRule = h('span', 'evp-tag mono');
       dom.evpKind = h('span', 'evp-tag');
-      var sim = h('span', 'why-sim', 'Simulated alert');
+      var sim = h('span', 'why-sim', 'Simulated activity');
       var x = h('button', 'evp-close', 'Close');
       x.type = 'button';
-      x.addEventListener('click', function () { if (model.simAlert) model.simAlert.closed = true; self.updatePanels(); });
+      x.addEventListener('click', function () { if (model.simActivity) model.simActivity.closed = true; self.updatePanels(); });
       var tags = h('div', 'evp-tags');
       tags.append(dom.evpRule, dom.evpKind, sim, x);
       eh.appendChild(tags);
@@ -557,13 +557,13 @@
         sb.type = 'button';
         dom.simCount = h('span');
         dom.simNext = h('span', 'sim-next');
-        sb.append(h('b', null, 'Simulate an alert'), dom.simCount, dom.simNext);
+        sb.append(h('b', null, 'Simulate activity'), dom.simCount, dom.simNext);
         if (window.AI_DEMO) {
           var AD = window.AI_DEMO;
           sb.appendChild(h('span', 'sim-ai', 'With private AI answers (' + AD.model + '): same answer as the knowledge base for ' +
-            AD.agree + ' of ' + AD.count + ' alerts'));
+            AD.agree + ' of ' + AD.count + ' activities'));
         }
-        sb.addEventListener('click', function () { self.simulateAlert(); });
+        sb.addEventListener('click', function () { self.simulateActivity(); });
         btns.appendChild(sb);
       }
       dom.scen = {};
@@ -747,7 +747,7 @@
         c.stats.textContent = (m.lastSeen ? 'Last heard ' + agoText(m.lastSeen) : '') +
           (m.lastSeen && m.why && m.why.cause ? ' · ' : '') + (m.why && m.why.cause ? m.why.cause : '');
       } else {
-        c.stats.textContent = evc + (evc === 1 ? ' alert · ' : ' alerts · ') + Math.round(m.expTarget) + ' open';
+        c.stats.textContent = evc + ' activity · ' + Math.round(m.expTarget) + ' open';
       }
     });
     model.groups.forEach(function (g) {
@@ -760,7 +760,7 @@
       G.label.textContent = (st === 'act' || st === 'watch') && a.counts[st] > 1 ? groupText[st] + ' (' + a.counts[st] + ')' : groupText[st];
       G.status.style.color = colorOf(st) || LANE_DEFS.health.color;
       G.stats.textContent = total + ' machines · ' + (a.rep === total ? 'all reporting' : a.rep + ' reporting');
-      G.stats2.textContent = a.ev + (a.ev === 1 ? ' alert · ' : ' alerts · ') + a.open + ' open';
+      G.stats2.textContent = a.ev + ' activity · ' + a.open + ' open';
     });
     dom.detail.hidden = openGroup === null;
     if (openGroup) {
@@ -785,7 +785,7 @@
       row.parts.b.style.color = colorOf(l.verdict) || '';
     });
 
-    // Simulate an alert: the card and the detail panel
+    // Simulate activity: the card and the detail panel
     if (dom.simBtn) {
       var nx = model.simNext();
       var done = nx ? nx.done : 0, total = nx ? nx.total : 0;
@@ -795,7 +795,7 @@
         : 'Every machine is offline';
       dom.simBtn.disabled = !(nx && nx.machine);
     }
-    var se = model.simAlert;
+    var se = model.simActivity;
     if (dom.evp) {
       var showEv = se && !se.closed && this.view.type === 'machine' && this.view.id === se.m;
       dom.evp.hidden = !showEv;
@@ -805,7 +805,7 @@
         dom.evp.className = 'why evp ' + (se.answer === 'act' ? 'ev-act' : se.answer === 'watch' ? 'ev-watch' : 'ev-none');
         dom.evpRule.textContent = 'Rule ' + e.rule;
         dom.evpKind.textContent = kindName[e.kind] + ' · level ' + e.level;
-        dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · alert ' + se.n + ' of ' + se.total;
+        dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · activity ' + se.n + ' of ' + se.total;
         var K = dom.cmp;
         K.answer.kb.title.textContent = e.title;
         K.answer.kb.answer.textContent = ans;
@@ -839,7 +839,7 @@
     }
   };
 
-  // The private AI's side of the comparison in "About this alert".
+  // The private AI's side of the comparison in "About this activity".
   P.fillAI = function (se, kbAns) {
     var dom = this.dom, K = dom.cmp, a = se.ai;
     var names = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' };
@@ -849,7 +849,7 @@
       K[k].ai.cell.classList.toggle('empty', !has);
     });
     if (!has) {
-      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this alert'
+      K.answer.ai.title.textContent = window.AI_DEMO ? 'No private AI answer for this activity'
         : 'No private AI answers yet';
       K.answer.ai.answer.textContent = '';
       ['why', 'meaning'].forEach(function (k) { K[k].ai.text.textContent = ''; });
@@ -900,7 +900,7 @@
   };
 
   // Fire the next knowledge-base entry and open that machine's screen.
-  P.simulateAlert = function () {
+  P.simulateActivity = function () {
     var ev = this.model.simulate(this.cursor, N);
     if (!ev) return;
     this.setView({ type: 'machine', id: ev.m });

@@ -35,7 +35,7 @@
     this.machines = [];
     this.log = [];
     this.logId = 0;
-    this.sweepAlerts = [];
+    this.sweepActivity = [];
     this.tickNo = 0;
     this.lastUpdate = new Date(0);
     this.lastSeq = -1;
@@ -136,7 +136,7 @@
   P.tick = function (start, N) {
     var self = this;
     this.tickNo += 1;
-    this.sweepAlerts = this.sweepAlerts.filter(function (e) { return start > 0 && e.idx < start; });
+    this.sweepActivity = this.sweepActivity.filter(function (e) { return start > 0 && e.idx < start; });
     this.machines.forEach(function (m) {
       m.expPrev = expAt(m, start, N);
       m.expStart = start;
@@ -177,7 +177,7 @@
       if (!byName[it.m]) return;
       if (it.kind === 'activity') {
         var f = Math.max(0, Math.min(1, (it.t - t0) / span));
-        self.sweepAlerts.push({
+        self.sweepActivity.push({
           m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.spike,
           verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, n: it.count, fired: false
         });
