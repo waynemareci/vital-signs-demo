@@ -78,7 +78,7 @@
     ];
     this.scenario = 'quiet';
     this.malwareFired = false;
-    // "Simulate an event": walks through every knowledge-base entry
+    // "Simulate an alert": walks through every knowledge-base entry
     // (js/kb-demo.js) once per round, in an order shuffled once per visit,
     // each on a machine picked at random.
     this.kb = (window.KB_DEMO || []).slice();
@@ -87,11 +87,11 @@
       this.kb[k] = this.kb[j]; this.kb[j] = tmp;
     }
     this.simDone = 0;
-    this.simEvent = null;            // the last simulated event, for its detail panel
+    this.simAlert = null;            // the last simulated alert, for its detail panel
     this.simNextMachine = null;
     this.log = [];
     this.logId = 0;
-    this.sweepEvents = [];
+    this.sweepAlerts = [];
     this.tickNo = 0;
     this.lastUpdate = new Date();
   }
@@ -119,12 +119,12 @@
     var self = this, R = Math.random;
     this.tickNo += 1;
     this.lastUpdate = new Date();
-    this.sweepEvents = this.sweepEvents.filter(function (e) { return start > 0 && e.idx < start; });
+    this.sweepAlerts = this.sweepAlerts.filter(function (e) { return start > 0 && e.idx < start; });
     var s = this.scenario;
     var lo = start + 6, hi = N - 8;
     function add(m, level, verdict, text) {
       if (hi <= lo) return;
-      self.sweepEvents.push({ m: m, idx: lo + Math.floor(R() * (hi - lo)), level: level, verdict: verdict, text: text, fired: false });
+      self.sweepAlerts.push({ m: m, idx: lo + Math.floor(R() * (hi - lo)), level: level, verdict: verdict, text: text, fired: false });
     }
     function routine() { return ROUTINE[Math.floor(R() * ROUTINE.length)]; }
 
@@ -158,7 +158,7 @@
     });
   };
 
-  // ---- Simulate an event ----------------------------------------------------
+  // ---- Simulate an alert ----------------------------------------------------
   P.simNext = function () {
     if (!this.kb.length) return null;
     if (!this.simNextMachine || !this.machineById(this.simNextMachine).online) this.pickSimMachine();
@@ -186,13 +186,13 @@
     var pickIdx = Math.floor(Math.random() * options.length), pick = options[pickIdx];
     var ev = { entry: e, m: m.id, answer: pick.answer, reason: pick.reason, t: Date.now(),
                n: next.done + 1, total: next.total };
-    // The private AI's answer to this same event, if one was generated (js/ai-demo.js).
+    // The private AI's answer to this same alert, if one was generated (js/ai-demo.js).
     var ai = window.AI_DEMO && window.AI_DEMO.items;
     ev.ai = ai ? ai[e.rule + ':' + (pickIdx - 1)] || null : undefined;
     var shown = e.title;
-    if (e.kind === 'event') {
+    if (e.kind === 'activity') {
       // A spike just ahead of the sweep; its Recent-activity line appears as it's drawn.
-      this.sweepEvents.push({ m: m.id, idx: Math.min(N - 1, start + 4), level: e.level,
+      this.sweepAlerts.push({ m: m.id, idx: Math.min(N - 1, start + 4), level: e.level,
                               verdict: pick.answer, text: shown, fired: false });
     } else if (e.kind === 'exposure') {
       // An opening found (or, for "no action needed", one closed).
@@ -204,7 +204,7 @@
       // Health: no Health line in the Mockup, so it's listed and explained only.
       this.addLog(m.id, 'health', pick.answer === 'none' ? 'none' : pick.answer, shown);
     }
-    this.simEvent = ev;
+    this.simAlert = ev;
     this.simDone += 1;
     this.pickSimMachine();
     return ev;

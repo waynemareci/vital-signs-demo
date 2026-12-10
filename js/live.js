@@ -28,14 +28,14 @@
   function lastSeenOf(sm) { var t = Date.parse(sm.last_seen); return isNaN(t) ? null : t; }
 
   var ANSWERS = { none: 1, watch: 1, act: 1, good: 1 };
-  var KINDS = { event: 1, exposure: 1, health: 1 };
+  var KINDS = { activity: 1, exposure: 1, health: 1 };
 
   function LiveModel() {
     this.groups = [];          // no clusters in the Live view
     this.machines = [];
     this.log = [];
     this.logId = 0;
-    this.sweepEvents = [];
+    this.sweepAlerts = [];
     this.tickNo = 0;
     this.lastUpdate = new Date(0);
     this.lastSeq = -1;
@@ -64,7 +64,7 @@
 
   // A line can stand for many identical alerts ("count", from the
   // publisher combining repeats). It shows as "Title ×N", and its spike on
-  // the Events line is taller the bigger the burst.
+  // the Activity line is taller the bigger the burst.
   function clean(item) {
     var level = Math.max(0, Math.min(15, Number(item.level) || 0));
     var count = Math.max(1, Math.floor(Number(item.count) || 1));
@@ -72,7 +72,8 @@
     return {
       t: Date.parse(item.at) || Date.now(),
       m: String(item.machine || ''),
-      kind: KINDS[item.kind] ? item.kind : 'event',
+      // "event" is the old name for "activity" (publishers before 10 Dec 2026).
+      kind: KINDS[item.kind] ? item.kind : 'activity',
       level: level,
       spike: Math.min(15, level + (count > 1 ? Math.round(2 * Math.log(count) / Math.LN2) : 0)),
       count: count,
@@ -135,7 +136,7 @@
   P.tick = function (start, N) {
     var self = this;
     this.tickNo += 1;
-    this.sweepEvents = this.sweepEvents.filter(function (e) { return start > 0 && e.idx < start; });
+    this.sweepAlerts = this.sweepAlerts.filter(function (e) { return start > 0 && e.idx < start; });
     this.machines.forEach(function (m) {
       m.expPrev = expAt(m, start, N);
       m.expStart = start;
@@ -174,9 +175,9 @@
     var lo = Math.min(start + 6, N - 2), hi = Math.max(lo, N - 8);
     items.sort(function (a, b) { return a.t - b.t; }).forEach(function (it) {
       if (!byName[it.m]) return;
-      if (it.kind === 'event') {
+      if (it.kind === 'activity') {
         var f = Math.max(0, Math.min(1, (it.t - t0) / span));
-        self.sweepEvents.push({
+        self.sweepAlerts.push({
           m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.spike,
           verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, n: it.count, fired: false
         });

@@ -56,7 +56,7 @@ Wazuh rule numbers.
         {
           "at": "2026-11-26T11:12:07Z",
           "machine": "Server 1",
-          "kind": "event",
+          "kind": "activity",
           "level": 5,
           "answer": "watch",
           "title": "Several failed sign-ins in a row"
@@ -120,11 +120,11 @@ servers are marked critical).
 |---|---|
 | `at` | When it happened (UTC) |
 | `machine` | The machine's name, as in `machines` |
-| `kind` | `event`, `exposure` or `health` (the knowledge base's signal kind) |
-| `level` | Wazuh level 0–15 (the highest, for a combined line); sets the spike height on the Events line |
-| `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N events |
+| `kind` | `activity`, `exposure` or `health` (the knowledge base's signal kind). `event` is the old name for `activity` (before 10 Dec 2026); the site still reads it as `activity` |
+| `level` | Wazuh level 0–15 (the highest, for a combined line); sets the spike height on the Activity line |
+| `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N alerts |
 | `answer` | `none` (no action needed), `watch` (keep an eye on it), `act` (act now), or `good` (an exposure fixed) |
 | `title` | Plain-language title from the knowledge base |
 
-Only `event` items draw a spike. `exposure` and `health` items appear in Recent
+Only `activity` items draw a spike. `exposure` and `health` items appear in Recent
 activity; the Exposure and Health lines follow `open` and `online`.
