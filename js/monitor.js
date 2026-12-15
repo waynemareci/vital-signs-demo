@@ -451,6 +451,11 @@
     abTitle.append(dom.aboutTitle, dom.aboutAnswer);
     dom.aboutExtra = h('p', 'evp-reason');
     dom.aboutMeaning = h('p', 'why-detail');
+    // This alert's own details, as Wazuh recorded them (live data only)
+    dom.aboutOwn = h('div', 'about-own');
+    dom.aboutOwnHead = h('h3');
+    dom.aboutOwnBody = h('dl');
+    dom.aboutOwn.append(dom.aboutOwnHead, dom.aboutOwnBody);
     var abCols = h('div', 'why-cols');
     dom.aboutBoxes = {};
     [['check', 'What to check', 'ol'], ['todo', 'What to do', 'ol'], ['harmless', 'Often harmless because', 'ul'],
@@ -462,7 +467,7 @@
       dom.aboutBoxes[b[0]] = { box: box, list: list };
     });
     dom.aboutNote = h('p', 'evp-note');
-    ab.append(abh, dom.aboutWhen, abTitle, dom.aboutExtra, dom.aboutMeaning, abCols, dom.aboutNote);
+    ab.append(abh, dom.aboutWhen, abTitle, dom.aboutExtra, dom.aboutOwn, dom.aboutMeaning, abCols, dom.aboutNote);
 
     // The monitor screen
     var screen = h('section', 'screen');
@@ -933,6 +938,15 @@
     if (info.reason) extra.push('Why this answer: ' + info.reason);
     dom.aboutExtra.hidden = !extra.length;
     dom.aboutExtra.textContent = extra.join(' ');
+    var own = info.details;
+    dom.aboutOwn.hidden = !own;
+    dom.aboutOwnBody.textContent = '';
+    if (own) {
+      dom.aboutOwnHead.textContent = l.n > 1 ? 'This alert (the first of ' + l.n.toLocaleString() + ')' : 'This alert';
+      [['user', 'User'], ['program', 'Program'], ['parent', 'Started by'], ['file', 'File']].forEach(function (r) {
+        if (own[r[0]]) dom.aboutOwnBody.append(h('dt', null, r[1]), h('dd', 'mono', own[r[0]]));
+      });
+    }
     var lists = e ? e : {};
     dom.aboutMeaning.textContent = e ? e.meaning
       : l.text === 'Stopped reporting' ? 'This machine stopped checking in with the monitor. Click its card to see why.'
@@ -947,8 +961,7 @@
     dom.aboutNote.hidden = !e;
     dom.aboutNote.textContent = !e ? '' : (e.source === 'category'
       ? 'The knowledge base has no entry for this exact alert yet, so this is its general explanation for alerts of this type. '
-      : (this.model.simulated ? 'From the knowledge base’s entry for this alert. ' : 'From the knowledge base’s entry for alerts like this. ')) +
-      (this.model.simulated ? '' : 'The alert’s own details (names, files, addresses) stay in the lab and aren’t shown here.');
+      : (this.model.simulated ? 'From the knowledge base’s entry for this alert.' : 'The explanation is the knowledge base’s entry for alerts like this.'));
   };
 
   // The private AI's side of the comparison in "About this alert".
