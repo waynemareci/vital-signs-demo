@@ -430,17 +430,18 @@
       ep.append(eh, dom.evpWhen, dom.evpVerdict, cmp, dom.evpNote, dom.aiFoot, more);
     }
 
-    // "About this activity" - opens when a Recent-activity line is clicked.
+    // "About this activity" - opens in place of the Recent activity card
+    // when one of its lines is clicked; "Back to Recent activity" returns.
     // The knowledge base's explanation, found by the line's title
     // (js/kb-explain.js). Live alerts carry only that title, so the page
     // explains the kind of alert, never this alert's own names or files.
-    var ab = dom.about = h('section', 'why evp about');
+    var ab = dom.about = h('section', 'why evp about activity');
     ab.setAttribute('aria-live', 'polite');
     ab.hidden = true;
     var abh = h('div', 'why-head');
     abh.appendChild(h('h2', null, 'About this activity'));
     dom.aboutKind = h('span', 'evp-tag');
-    var abx = h('button', 'evp-close', 'Close');
+    var abx = h('button', 'evp-close', '← Back to Recent activity');
     abx.type = 'button';
     abx.addEventListener('click', function () { self.selected = null; self.updatePanels(); });
     var abt = h('div', 'evp-tags');
@@ -564,7 +565,7 @@
     else mach.append(mh, tiles, detail);
 
     // Recent activity: compact rows, two columns on wide screens
-    var act = h('section', 'panel activity');
+    var act = dom.act = h('section', 'panel activity');
     act.setAttribute('aria-label', 'Recent activity');
     act.appendChild(h('h2', null, 'Recent activity'));
     dom.noActivity = h('p', null, 'Nothing yet in this view. New items appear as the trace draws them.');
@@ -634,12 +635,11 @@
       situations.append(intro, btns);
     }
 
-    bottom.append(mach, act);
+    bottom.append(mach, act, dom.about);
     wrap.appendChild(head);
     if (situations) wrap.appendChild(situations);
     wrap.append(dom.banner, dom.why);
     if (dom.evp) wrap.appendChild(dom.evp);
-    wrap.appendChild(dom.about);
     wrap.append(screen, bottom);
     root.appendChild(wrap);
   };
@@ -926,12 +926,13 @@
       : this.model.log.filter(function (x) { return x.id === self.selected; })[0];
     var show = !!l && this.view.type === 'machine' && this.view.id === l.m;
     dom.about.hidden = !show;
+    dom.act.hidden = show;
     if (!show) return;
     var info = l.info || {};
     var found = explainFor(info.title || l.text), e = found.e;
     var answer = l.verdict === 'act' ? 'Act now' : l.verdict === 'watch' ? 'Keep an eye on it'
       : l.verdict === 'good' ? (l.kind === 'health' ? 'Back to normal' : 'Improving') : 'No action needed';
-    dom.about.className = 'why evp about ' + (l.verdict === 'act' ? 'ev-act' : l.verdict === 'watch' ? 'ev-watch' : 'ev-none');
+    dom.about.className = 'why evp about activity ' + (l.verdict === 'act' ? 'ev-act' : l.verdict === 'watch' ? 'ev-watch' : 'ev-none');
     dom.aboutKind.textContent = kindName[l.kind] + (typeof info.level === 'number' ? ' · level ' + info.level : '');
     dom.aboutWhen.textContent = 'On ' + l.m + ' at ' + shortTime(l.t) + ' · ' + agoText(l.t) +
       (l.n > 1 ? ' · ' + l.n.toLocaleString() + ' identical alerts within 15 seconds, shown as one line' : '');
