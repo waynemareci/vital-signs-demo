@@ -75,8 +75,9 @@ and `js/kb-explain.js` (or add `--explain-only` to refresh only
 
 ## About this activity (both views)
 
-Clicking a line in Recent activity puts its machine on the monitor and opens
-an "About this activity" panel: when and where, the answer, and the
+Clicking a line in Recent activity puts its machine on the monitor and shows,
+in place of the Recent activity card, an "About this activity" panel ("Back
+to Recent activity" returns): when and where, the answer, and the
 knowledge base's explanation (what it means, what to check, what to do, when
 it's harmless and when to act). The page finds the explanation by the line's
 title in `js/kb-explain.js`, made by the same `export_kb.py`. On the Live
