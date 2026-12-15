@@ -79,9 +79,10 @@ Clicking a line in Recent activity puts its machine on the monitor and opens
 an "About this activity" panel: when and where, the answer, and the
 knowledge base's explanation (what it means, what to check, what to do, when
 it's harmless and when to act). The page finds the explanation by the line's
-title in `js/kb-explain.js`, made by the same `export_kb.py`. Live alerts
-carry only the knowledge base's title, so this adds nothing to what leaves
-the lab: the alert's own names, files and addresses are never shown.
+title in `js/kb-explain.js`, made by the same `export_kb.py`. On the Live
+view it also shows the alert's own user, program, parent program and file
+under "This alert", when the publisher sends them (see
+docs/live-data-format.md, `details`).
 
 The same panel can show the team's private AI model's own answer to each
 simulated alert, beside the knowledge base's (agreement marked). The answers

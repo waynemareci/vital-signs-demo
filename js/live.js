@@ -25,6 +25,18 @@
     return { cause: String(w.cause).slice(0, 100), detail: w.detail ? String(w.detail).slice(0, 400) : '',
       steps: list(w.steps), checks: list(w.checks) };
   }
+  // The alert's own user, program, parent program and file (publishers
+  // from 15 Dec 2026 on). Text only, cut short; unknown keys are dropped.
+  var DETAIL_KEYS = ['user', 'program', 'parent', 'file'];
+  function cleanDetails(d) {
+    if (!d || typeof d !== 'object') return null;
+    var out = null;
+    DETAIL_KEYS.forEach(function (k) {
+      if (typeof d[k] === 'string' && d[k]) { out = out || {}; out[k] = d[k].slice(0, 300); }
+    });
+    return out;
+  }
+
   function lastSeenOf(sm) { var t = Date.parse(sm.last_seen); return isNaN(t) ? null : t; }
 
   var ANSWERS = { none: 1, watch: 1, act: 1, good: 1 };
@@ -80,6 +92,7 @@
       count: count,
       answer: ANSWERS[item.answer] ? item.answer : 'none',
       base: title,
+      details: cleanDetails(item.details),
       title: count > 1 ? title + ' \u00d7' + count.toLocaleString() : title
     };
   }
@@ -111,7 +124,7 @@
       snaps.forEach(function (s) {
         (s.items || []).forEach(function (raw) {
           var it = clean(raw);
-          self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level });
+          self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level, details: it.details });
         });
       });
       this.log.sort(function (a, b) { return b.t - a.t; });
@@ -182,10 +195,10 @@
         self.sweepActivity.push({
           m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.spike,
           verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, n: it.count, fired: false,
-          info: { title: it.base, level: it.level }
+          info: { title: it.base, level: it.level, details: it.details }
         });
       } else {
-        self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level });
+        self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level, details: it.details });
       }
     });
   };

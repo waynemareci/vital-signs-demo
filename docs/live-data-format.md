@@ -32,8 +32,10 @@ free plan's monthly bandwidth.)
 
 Everything in it has already been cleaned up on the lab side: machine names
 as set in the publisher's config, plain-language titles from the rule knowledge
-base, and never IP addresses, user names, file paths, commands, passwords or
-Wazuh rule numbers.
+base, and never IP addresses, commands, passwords or Wazuh rule numbers. Since
+15 Dec 2026 each alert may also carry its own user, program, parent program
+and file (Wayne's choice; `"details": false` in the publisher's config turns
+them off).
 
 ```json
 {
@@ -59,7 +61,8 @@ Wazuh rule numbers.
           "kind": "activity",
           "level": 5,
           "answer": "watch",
-          "title": "Several failed sign-ins in a row"
+          "title": "Several failed sign-ins in a row",
+          "details": { "user": "WIN-121\\admin", "program": "C:\\Windows\\System32\\svchost.exe" }
         }
       ]
     }
@@ -125,6 +128,7 @@ servers are marked critical).
 | `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N activity |
 | `answer` | `none` (no action needed), `watch` (keep an eye on it), `act` (act now), or `good` (an exposure fixed) |
 | `title` | Plain-language title from the knowledge base |
+| `details` | Only when the alert has any (publishers from 15 Dec 2026): the alert's own `user`, `program`, `parent` (the program that started it) and `file`, as Wazuh recorded them, each at most 260 characters. A combined line carries its first alert's. Shown under "This alert" in About this activity |
 
 Only `activity` items draw a spike. `exposure` and `health` items appear in Recent
 activity; the Exposure and Health lines follow `open` and `online`.
