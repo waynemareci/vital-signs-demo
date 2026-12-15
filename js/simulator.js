@@ -98,9 +98,9 @@
 
   var P = Simulator.prototype;
 
-  P.addLog = function (m, kind, verdict, text) {
+  P.addLog = function (m, kind, verdict, text, t, n, info) {
     this.logId += 1;
-    this.log.unshift({ id: this.logId, t: Date.now(), m: m, kind: kind, verdict: verdict, text: text });
+    this.log.unshift({ id: this.logId, t: Date.now(), m: m, kind: kind, verdict: verdict, text: text, info: info || null });
     if (this.log.length > 400) this.log.pop();
   };
 
@@ -190,19 +190,21 @@
     var ai = window.AI_DEMO && window.AI_DEMO.items;
     ev.ai = ai ? ai[e.rule + ':' + (pickIdx - 1)] || null : undefined;
     var shown = e.title;
+    // For "About this activity" when its Recent-activity line is clicked
+    var info = { title: e.title, level: e.level, reason: pick.reason };
     if (e.kind === 'activity') {
       // A spike just ahead of the sweep; its Recent-activity line appears as it's drawn.
       this.sweepActivity.push({ m: m.id, idx: Math.min(N - 1, start + 4), level: e.level,
-                              verdict: pick.answer, text: shown, fired: false });
+                              verdict: pick.answer, text: shown, fired: false, info: info });
     } else if (e.kind === 'exposure') {
       // An opening found (or, for "no action needed", one closed).
       var cur = this.expAt(m, start, N);
       m.expPrev = cur; m.expStart = start;
       m.expTarget = Math.max(0, Math.round(cur) + (pick.answer === 'none' ? -1 : 1));
-      this.addLog(m.id, 'exposure', pick.answer === 'none' ? 'good' : pick.answer, shown);
+      this.addLog(m.id, 'exposure', pick.answer === 'none' ? 'good' : pick.answer, shown, null, 1, info);
     } else {
       // Health: no Health line in the Mockup, so it's listed and explained only.
-      this.addLog(m.id, 'health', pick.answer === 'none' ? 'none' : pick.answer, shown);
+      this.addLog(m.id, 'health', pick.answer === 'none' ? 'none' : pick.answer, shown, null, 1, info);
     }
     this.simAlert = ev;
     this.simDone += 1;
