@@ -112,6 +112,7 @@
     this.lanes = opts.lanes || ['activity', 'exposure', 'health'];
     this.sweep = Math.min(60, Math.max(5, Number(opts.sweepSeconds) || 15));
     this.view = { type: 'all' };
+    this.selected = null;   // id of the Recent-activity line shown in "About this activity"
     this.cursor = 0;
     this.acc = 0;
     this.buf = { activity: new Array(N), exposure: new Array(N), health: new Array(N) };
@@ -201,7 +202,7 @@
   P.writeSample = function (i) {
     var model = this.model;
     model.sweepActivity.forEach(function (e) {
-      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'activity', e.verdict, e.text, e.t, e.n); }
+      if (!e.fired && e.idx <= i) { e.fired = true; model.addLog(e.m, 'activity', e.verdict, e.text, e.t, e.n, e.info || { level: e.level }); }
     });
     this.store(i, this.sample(i, false));
   };
@@ -429,6 +430,47 @@
       ep.append(eh, dom.evpWhen, dom.evpVerdict, cmp, dom.evpNote, dom.aiFoot, more);
     }
 
+    // "About this activity" - opens when a Recent-activity line is clicked.
+    // The knowledge base's explanation, found by the line's title
+    // (js/kb-explain.js). Live alerts carry only that title, so the page
+    // explains the kind of alert, never this alert's own names or files.
+    var ab = dom.about = h('section', 'why evp about');
+    ab.setAttribute('aria-live', 'polite');
+    ab.hidden = true;
+    var abh = h('div', 'why-head');
+    abh.appendChild(h('h2', null, 'About this activity'));
+    dom.aboutKind = h('span', 'evp-tag');
+    var abx = h('button', 'evp-close', 'Close');
+    abx.type = 'button';
+    abx.addEventListener('click', function () { self.selected = null; self.updatePanels(); });
+    var abt = h('div', 'evp-tags');
+    abt.append(dom.aboutKind, abx);
+    abh.appendChild(abt);
+    dom.aboutWhen = h('p', 'why-last');
+    var abTitle = h('div', 'evp-title');
+    dom.aboutTitle = h('h3', 'evp-name');
+    dom.aboutAnswer = h('span', 'evp-answer');
+    abTitle.append(dom.aboutTitle, dom.aboutAnswer);
+    dom.aboutExtra = h('p', 'evp-reason');
+    dom.aboutMeaning = h('p', 'why-detail');
+    // This alert's own details, as Wazuh recorded them (live data only)
+    dom.aboutOwn = h('div', 'about-own');
+    dom.aboutOwnHead = h('h3');
+    dom.aboutOwnBody = h('dl');
+    dom.aboutOwn.append(dom.aboutOwnHead, dom.aboutOwnBody);
+    var abCols = h('div', 'why-cols');
+    dom.aboutBoxes = {};
+    [['check', 'What to check', 'ol'], ['todo', 'What to do', 'ol'], ['harmless', 'Often harmless because', 'ul'],
+     ['routine', 'No action needed when…', 'ul'], ['warn', 'Act now if…', 'ul']].forEach(function (b) {
+      var box = h('div');
+      var list = h(b[2]);
+      box.append(h('h3', null, b[1]), list);
+      abCols.appendChild(box);
+      dom.aboutBoxes[b[0]] = { box: box, list: list };
+    });
+    dom.aboutNote = h('p', 'evp-note');
+    ab.append(abh, dom.aboutWhen, abTitle, dom.aboutExtra, dom.aboutOwn, dom.aboutMeaning, abCols, dom.aboutNote);
+
     // The monitor screen
     var screen = h('section', 'screen');
     screen.setAttribute('aria-label', 'Vital signs');
@@ -537,8 +579,17 @@
       var body = h('span', 'body');
       body.append(parts.x, parts.m);
       row.append(parts.t, body, parts.b);
+      // Clicking a line puts its machine on the monitor and opens
+      // "About this activity" for that line.
       row.addEventListener('click', (function (rw) {
-        return function () { if (rw.dataset.m) self.setView({ type: 'machine', id: rw.dataset.m }); };
+        return function () {
+          if (!rw.dataset.m) return;
+          self.selected = Number(rw.dataset.id);
+          if (model.simAlert) model.simAlert.closed = true;
+          self.setView({ type: 'machine', id: rw.dataset.m });
+          var p = self.dom.about;
+          if (p && !p.hidden && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        };
       })(row));
       rowBox.appendChild(row);
       dom.rows.push({ btn: row, parts: parts });
@@ -588,6 +639,7 @@
     if (situations) wrap.appendChild(situations);
     wrap.append(dom.banner, dom.why);
     if (dom.evp) wrap.appendChild(dom.evp);
+    wrap.appendChild(dom.about);
     wrap.append(screen, bottom);
     root.appendChild(wrap);
   };
@@ -778,9 +830,12 @@
     dom.noActivity.hidden = items.length > 0;
     dom.rows.forEach(function (row, n) {
       var l = items[n];
-      if (!l) { row.btn.hidden = true; row.btn.dataset.m = ''; return; }
+      if (!l) { row.btn.hidden = true; row.btn.dataset.m = ''; row.btn.dataset.id = ''; return; }
       row.btn.hidden = false;
       row.btn.dataset.m = l.m;
+      row.btn.dataset.id = l.id;
+      row.btn.classList.toggle('sel', l.id === self.selected);
+      row.btn.title = 'Show details';
       var answer = l.verdict === 'act' ? 'Act now' : l.verdict === 'watch' ? 'Keep an eye on it'
         : l.verdict === 'good' ? (l.kind === 'health' ? 'Back to normal' : 'Improving') : 'No action needed';
       row.parts.t.textContent = timeText(l.t);
@@ -836,12 +891,82 @@
       }
     }
 
+    this.fillAbout(kindName);
+
     // Situation buttons
     if (dom.scen) {
       Object.keys(dom.scen).forEach(function (id) {
         dom.scen[id].setAttribute('aria-pressed', model.scenario === id ? 'true' : 'false');
       });
     }
+  };
+
+  // The knowledge base's explanation for a line's title. A title can end
+  // in a signature-check result ("… · signed by Microsoft", or
+  // "File signature check: not signed"), which isn't part of the KB title.
+  function explainFor(title) {
+    var X = window.KB_EXPLAIN || {};
+    title = String(title || '');
+    if (X[title]) return { e: X[title], title: title, extra: '' };
+    var seps = [' \u00b7 ', ': '];
+    for (var k = 0; k < seps.length; k++) {
+      var i = title.lastIndexOf(seps[k]);
+      if (i > 0 && X[title.slice(0, i)]) {
+        return { e: X[title.slice(0, i)], title: title.slice(0, i), extra: title.slice(i + seps[k].length) };
+      }
+    }
+    return { e: null, title: title, extra: '' };
+  }
+
+  // "About this activity" for the clicked Recent-activity line. Shown
+  // while that line's machine is on the monitor.
+  P.fillAbout = function (kindName) {
+    var dom = this.dom, self = this;
+    var l = this.selected == null ? null
+      : this.model.log.filter(function (x) { return x.id === self.selected; })[0];
+    var show = !!l && this.view.type === 'machine' && this.view.id === l.m;
+    dom.about.hidden = !show;
+    if (!show) return;
+    var info = l.info || {};
+    var found = explainFor(info.title || l.text), e = found.e;
+    var answer = l.verdict === 'act' ? 'Act now' : l.verdict === 'watch' ? 'Keep an eye on it'
+      : l.verdict === 'good' ? (l.kind === 'health' ? 'Back to normal' : 'Improving') : 'No action needed';
+    dom.about.className = 'why evp about ' + (l.verdict === 'act' ? 'ev-act' : l.verdict === 'watch' ? 'ev-watch' : 'ev-none');
+    dom.aboutKind.textContent = kindName[l.kind] + (typeof info.level === 'number' ? ' · level ' + info.level : '');
+    dom.aboutWhen.textContent = 'On ' + l.m + ' at ' + shortTime(l.t) + ' · ' + agoText(l.t) +
+      (l.n > 1 ? ' · ' + l.n.toLocaleString() + ' identical alerts within 15 seconds, shown as one line' : '');
+    dom.aboutTitle.textContent = found.title;
+    dom.aboutAnswer.textContent = answer;
+    dom.aboutAnswer.style.color = colorOf(l.verdict === 'none' ? 'good' : l.verdict) || '';
+    var extra = [];
+    if (found.extra) extra.push('Signature check: ' + found.extra + '.');
+    if (info.reason) extra.push('Why this answer: ' + info.reason);
+    dom.aboutExtra.hidden = !extra.length;
+    dom.aboutExtra.textContent = extra.join(' ');
+    var own = info.details;
+    dom.aboutOwn.hidden = !own;
+    dom.aboutOwnBody.textContent = '';
+    if (own) {
+      dom.aboutOwnHead.textContent = l.n > 1 ? 'This alert (the first of ' + l.n.toLocaleString() + ')' : 'This alert';
+      [['user', 'User'], ['program', 'Program'], ['parent', 'Started by'], ['file', 'File']].forEach(function (r) {
+        if (own[r[0]]) dom.aboutOwnBody.append(h('dt', null, r[1]), h('dd', 'mono', own[r[0]]));
+      });
+    }
+    var lists = e ? e : {};
+    dom.aboutMeaning.textContent = e ? e.meaning
+      : l.text === 'Stopped reporting' ? 'This machine stopped checking in with the monitor. Click its card to see why.'
+      : l.text === 'Reporting again' ? 'This machine is checking in with the monitor again.'
+      : 'The knowledge base has no explanation for this one yet.';
+    Object.keys(dom.aboutBoxes).forEach(function (k) {
+      var b = dom.aboutBoxes[k];
+      var items = lists[k] || [];
+      b.box.hidden = !items.length;
+      setList(b.list, items);
+    });
+    dom.aboutNote.hidden = !e;
+    dom.aboutNote.textContent = !e ? '' : (e.source === 'category'
+      ? 'The knowledge base has no entry for this exact alert yet, so this is its general explanation for alerts of this type. '
+      : (this.model.simulated ? 'From the knowledge base’s entry for this alert.' : 'The explanation is the knowledge base’s entry for alerts like this.'));
   };
 
   // The private AI's side of the comparison in "About this alert".
@@ -922,6 +1047,7 @@
 
   // Fire the next knowledge-base entry and open that machine's screen.
   P.simulateAlert = function () {
+    this.selected = null;
     var ev = this.model.simulate(this.cursor, N);
     if (!ev) return;
     this.setView({ type: 'machine', id: ev.m });
