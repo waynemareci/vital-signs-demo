@@ -156,6 +156,7 @@ a:hover { color: #F0CF7E; }
 }
 .row { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; text-align: left; cursor: pointer; }
 .row:hover { border-color: var(--line); }
+.row.sel { border-color: var(--accent); }
 .row .t, .row .m { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .row .body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .row .x { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

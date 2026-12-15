@@ -69,7 +69,19 @@ and do. The entries live in `js/kb-demo.js`, a cleaned-up copy made by:
 
     python3 tools/export_kb.py ../wazuh_middleware/kb/rules.json
 
-Run it again after the knowledge base changes and commit `js/kb-demo.js`.
+Run it again after the knowledge base changes and commit `js/kb-demo.js`
+and `js/kb-explain.js` (or add `--explain-only` to refresh only
+`js/kb-explain.js`; see the script for why).
+
+## About this activity (both views)
+
+Clicking a line in Recent activity puts its machine on the monitor and opens
+an "About this activity" panel: when and where, the answer, and the
+knowledge base's explanation (what it means, what to check, what to do, when
+it's harmless and when to act). The page finds the explanation by the line's
+title in `js/kb-explain.js`, made by the same `export_kb.py`. Live alerts
+carry only the knowledge base's title, so this adds nothing to what leaves
+the lab: the alert's own names, files and addresses are never shown.
 
 The same panel can show the team's private AI model's own answer to each
 simulated alert, beside the knowledge base's (agreement marked). The answers

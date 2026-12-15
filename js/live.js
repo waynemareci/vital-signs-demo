@@ -49,9 +49,10 @@
   // The log stays newest first. Live alerts arrive up to one update late,
   // so each goes in at its own time rather than simply at the top.
   // n: how many alerts this line stands for (a combined burst), default 1.
-  P.addLog = function (m, kind, verdict, text, t, n) {
+  // info: { title (without "×N"), level } for "About this activity".
+  P.addLog = function (m, kind, verdict, text, t, n, info) {
     this.logId += 1;
-    var entry = { id: this.logId, t: t || Date.now(), m: m, kind: kind, verdict: verdict, text: text, n: n || 1 };
+    var entry = { id: this.logId, t: t || Date.now(), m: m, kind: kind, verdict: verdict, text: text, n: n || 1, info: info || null };
     var i = 0;
     while (i < this.log.length && this.log[i].t > entry.t) i++;
     this.log.splice(i, 0, entry);
@@ -78,6 +79,7 @@
       spike: Math.min(15, level + (count > 1 ? Math.round(2 * Math.log(count) / Math.LN2) : 0)),
       count: count,
       answer: ANSWERS[item.answer] ? item.answer : 'none',
+      base: title,
       title: count > 1 ? title + ' \u00d7' + count.toLocaleString() : title
     };
   }
@@ -109,7 +111,7 @@
       snaps.forEach(function (s) {
         (s.items || []).forEach(function (raw) {
           var it = clean(raw);
-          self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count);
+          self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level });
         });
       });
       this.log.sort(function (a, b) { return b.t - a.t; });
@@ -179,10 +181,11 @@
         var f = Math.max(0, Math.min(1, (it.t - t0) / span));
         self.sweepActivity.push({
           m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.spike,
-          verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, n: it.count, fired: false
+          verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, n: it.count, fired: false,
+          info: { title: it.base, level: it.level }
         });
       } else {
-        self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count);
+        self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level });
       }
     });
   };
