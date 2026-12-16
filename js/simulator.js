@@ -101,7 +101,9 @@
   P.addLog = function (m, kind, verdict, text, t, n, info) {
     this.logId += 1;
     this.log.unshift({ id: this.logId, t: Date.now(), m: m, kind: kind, verdict: verdict, text: text, info: info || null });
-    if (this.log.length > 400) this.log.pop();
+    // Lines stay for 24 hours ("Activity in last 24 hours"), at most 5000.
+    var cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    while (this.log.length && (this.log.length > 5000 || this.log[this.log.length - 1].t < cutoff)) this.log.pop();
   };
 
   // Current exposure count for machine m at sample i (same glide the

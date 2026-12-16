@@ -37,6 +37,7 @@ The live data format is described in [docs/live-data-format.md](docs/live-data-f
 |---|---|---|
 | Site files | this repository's `main`, served by Vercel | the same files, from a clone updated with `git pull` |
 | `/api/latest` | `api/latest.js` reads Upstash | wazuh_middleware's `vitals_server.py`, built from the middleware |
+| `/api/history` | `api/history.js` reads Upstash | `vitals_server.py`, kept in memory (fills over 24 hours after a restart) |
 
 The site files are never edited on the lab copy: every change comes through
 this repository (branch, Vercel preview, merge), so both places run the same
@@ -52,7 +53,9 @@ js/monitor.js     the monitor engine: traces, banner, machines, activity
 js/simulator.js   made-up data for the Mockup
 js/live.js        the Live view's model: turns live snapshots into traces
 js/sample-feed.js sample data in the live format (preview and testing)
-js/app.js         switches between the views; polls /api/latest
+js/app.js         switches between the views; polls /api/latest, reads /api/history once
+api/latest.js     the last 15 minutes of snapshots (public site)
+api/history.js    the last 24 hours of activity lines (public site)
 docs/             the live data format
 ```
 
@@ -75,9 +78,14 @@ and `js/kb-explain.js` (or add `--explain-only` to refresh only
 
 ## About this activity (both views)
 
-Clicking a line in Recent activity puts its machine on the monitor and shows,
-in place of the Recent activity card, an "About this activity" panel ("Back
-to Recent activity" returns): when and where, the answer, and the
+The "Activity in last 24 hours" card lists every line of the last 24 hours
+for the machines in view, newest first; about six show and the rest scroll.
+In the Live view the page starts with the last 24 hours from `/api/history`;
+the Mockup's list starts empty and keeps its lines for 24 hours while open.
+
+Clicking a line in Activity in last 24 hours puts its machine on the monitor
+and shows, in place of that card, an "About this activity" panel ("Back to
+Activity in last 24 hours" returns): when and where, the answer, and the
 knowledge base's explanation (what it means, what to check, what to do, when
 it's harmless and when to act). The page finds the explanation by the line's
 title in `js/kb-explain.js`, made by the same `export_kb.py`. On the Live
