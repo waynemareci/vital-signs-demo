@@ -20,6 +20,9 @@
   var GAP = 14;         // blank gap ahead of the sweep, like a real monitor
   var FRAME_MS = 50;    // 20 frames a second
   var PANEL_MS = 250;   // how often the text panels refresh
+  var ACT_LABEL = 'Activity in last 24 hours';
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var MAX_ROWS = 500;   // most lines the activity list shows at once
   var SVGNS = 'http://www.w3.org/2000/svg';
 
   var COLORS = { act: '#FF5D73', watch: '#F5B841', good: '#3DDC97' };
@@ -56,8 +59,13 @@
     return e;
   }
   function colorOf(state) { return COLORS[state] || null; }
+  // Today: 3:04:05 PM. Earlier (the list goes back 24 hours): Tue 3:04 PM.
   function timeText(t) {
-    return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    var d = new Date(t);
+    if (d.toDateString() !== new Date().toDateString()) {
+      return d.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+    }
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   }
 
   function shortTime(t) {
@@ -428,8 +436,8 @@
       ep.append(eh, dom.evpWhen, dom.evpVerdict, cmp, dom.evpNote, dom.aiFoot, more);
     }
 
-    // "About this activity" - opens in place of the Recent activity card
-    // when one of its lines is clicked; "Back to Recent activity" returns.
+    // "About this activity" - opens in place of the "Activity in last 24
+    // hours" card when one of its lines is clicked; "Back to..." returns.
     // The knowledge base's explanation, found by the line's title
     // (js/kb-explain.js). Live alerts carry only that title, so the page
     // explains the kind of alert, never this alert's own names or files.
@@ -439,7 +447,7 @@
     var abh = h('div', 'why-head');
     abh.appendChild(h('h2', null, 'About this activity'));
     dom.aboutKind = h('span', 'evp-tag');
-    var abx = h('button', 'evp-close', '← Back to Recent activity');
+    var abx = h('button', 'evp-close', '← Back to ' + ACT_LABEL);
     abx.type = 'button';
     abx.addEventListener('click', function () { self.selected = null; self.updatePanels(); });
     var abt = h('div', 'evp-tags');
@@ -562,37 +570,45 @@
     if (this.flat) mach.append(mh, detail);
     else mach.append(mh, tiles, detail);
 
-    // Recent activity: compact rows, two columns on wide screens
+    // Activity in last 24 hours: compact rows, two columns on wide screens,
+    // in a box that scrolls. Rows are made as they're needed.
     var act = dom.act = h('section', 'panel activity');
-    act.setAttribute('aria-label', 'Recent activity');
-    act.appendChild(h('h2', null, 'Recent activity'));
-    dom.noActivity = h('p', null, 'Nothing yet in this view. New items appear as the trace draws them.');
+    act.setAttribute('aria-label', ACT_LABEL);
+    var actHead = h('div', 'act-head');
+    actHead.append(h('h2', null, ACT_LABEL));
+    dom.actCount = h('span', 'act-count');
+    actHead.append(dom.actCount);
+    act.appendChild(actHead);
+    dom.noActivity = h('p', null, 'Nothing in the last 24 hours in this view. New items appear as the trace draws them.');
     act.appendChild(dom.noActivity);
     dom.rows = [];
-    var rowBox = h('div', 'rows');
+    var rowBox = dom.rowBox = h('div', 'rows');
     act.appendChild(rowBox);
-    for (var r = 0; r < 6; r++) {
+    // Clicking a line puts its machine on the monitor and opens
+    // "About this activity" for that line.
+    function rowClick() {
+      if (!this.dataset.m) return;
+      self.selected = Number(this.dataset.id);
+      if (model.simAlert) model.simAlert.closed = true;
+      self.setView({ type: 'machine', id: this.dataset.m });
+      var p = self.dom.about;
+      if (p && !p.hidden && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    dom.addRow = function () {
       var row = h('button', 'row');
       row.type = 'button';
+      row.title = 'Show details';
       var parts = { t: h('span', 't'), x: h('span', 'x'), m: h('span', 'm'), b: h('span', 'badge') };
       var body = h('span', 'body');
       body.append(parts.x, parts.m);
       row.append(parts.t, body, parts.b);
-      // Clicking a line puts its machine on the monitor and opens
-      // "About this activity" for that line.
-      row.addEventListener('click', (function (rw) {
-        return function () {
-          if (!rw.dataset.m) return;
-          self.selected = Number(rw.dataset.id);
-          if (model.simAlert) model.simAlert.closed = true;
-          self.setView({ type: 'machine', id: rw.dataset.m });
-          var p = self.dom.about;
-          if (p && !p.hidden && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        };
-      })(row));
+      row.addEventListener('click', rowClick);
       rowBox.appendChild(row);
-      dom.rows.push({ btn: row, parts: parts });
-    }
+      var r = { btn: row, parts: parts, shown: null };
+      dom.rows.push(r);
+      return r;
+    };
+    for (var r = 0; r < 6; r++) dom.addRow();
 
     // Situations (mockup only): a strip just above the monitor, so the
     // button and its effect sit together
@@ -820,17 +836,27 @@
       dom.detailTitle.textContent = og.name + ' · ' + model.machines.filter(function (m) { return m.group === openGroup; }).length + ' machines';
     }
 
-    // Recent activity
-    var items = model.log.filter(function (l) { return ids[l.m]; }).slice(0, dom.rows.length);
-    dom.noActivity.hidden = items.length > 0;
+    // Activity in last 24 hours (the log drops older lines; this also
+    // hides any that are about to go)
+    var items = model.log.filter(function (l) { return ids[l.m] && now - l.t < DAY_MS; });
+    var actTotal = items.length;
+    items = items.slice(0, MAX_ROWS);
+    dom.noActivity.hidden = actTotal > 0;
+    dom.actCount.textContent = actTotal ? (actTotal > MAX_ROWS ? 'newest ' + MAX_ROWS.toLocaleString() + ' of ' : '') +
+      actTotal.toLocaleString() + (actTotal === 1 ? ' line' : ' lines') : '';
+    while (dom.rows.length < items.length) dom.addRow();
     dom.rows.forEach(function (row, n) {
       var l = items[n];
-      if (!l) { row.btn.hidden = true; row.btn.dataset.m = ''; row.btn.dataset.id = ''; return; }
+      if (!l) { row.btn.hidden = true; row.btn.dataset.m = ''; row.btn.dataset.id = ''; row.shown = null; return; }
       row.btn.hidden = false;
+      row.btn.classList.toggle('sel', l.id === self.selected);
+      // A row's text only changes when a different line moves into it
+      // (or the day changes, which the time shows).
+      var key = l.id + '|' + new Date().toDateString();
+      if (row.shown === key) return;
+      row.shown = key;
       row.btn.dataset.m = l.m;
       row.btn.dataset.id = l.id;
-      row.btn.classList.toggle('sel', l.id === self.selected);
-      row.btn.title = 'Show details';
       var answer = l.verdict === 'act' ? 'Act now' : l.verdict === 'watch' ? 'Keep an eye on it'
         : l.verdict === 'good' ? (l.kind === 'health' ? 'Back to normal' : 'Improving') : 'No action needed';
       row.parts.t.textContent = timeText(l.t);
@@ -871,7 +897,7 @@
         setList(K.check.kb.list, e.check || []);
         setList(K.todo.kb.list, e.todo || []);
         dom.evpNote.hidden = e.kind !== 'health';
-        dom.evpNote.textContent = 'A Health signal: the Mockup has no Health line, so it’s listed under Recent activity but not drawn.';
+        dom.evpNote.textContent = 'A Health signal: the Mockup has no Health line, so it’s listed under Activity in last 24 hours but not drawn.';
         var lists = {
           harmless: e.harmless,
           routine: e.cases.filter(function (c) { return c.answer === 'none'; }).map(function (c) { return c.reason; }),

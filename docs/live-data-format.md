@@ -3,7 +3,9 @@
 What `GET /api/latest` returns to the Live view, and what `demo_publisher.py`
 (in the wazuh_middleware repository) produces. The publisher writes one
 **snapshot** every 15 seconds; the site keeps the last 60 (15 minutes) so a new
-visitor sees a full trace and recent activity straight away.
+visitor sees a full trace straight away. The page's "Activity in last 24
+hours" list also needs older lines: those come from `GET /api/history`
+(see [History](#history) below).
 
 ## Who delivers it
 
@@ -14,8 +16,8 @@ The demo runs in two places, and both deliver exactly this format:
 | `/api/latest` answered by | `api/latest.js` (this repository) | `vitals_server.py` (wazuh_middleware) |
 | Snapshots come from | Upstash, written by `demo_publisher.py` | built on the server by the same code (`demo_publisher.Publisher.build`), kept in memory |
 
-**Any change to this format updates this document, `api/latest.js` and
-`vitals_server.py` together**, with commit messages that mention each other.
+**Any change to this format updates this document, `api/latest.js`,
+`api/history.js` and `vitals_server.py` together**, with commit messages that mention each other.
 `vitals_server.py --check` builds one snapshot and checks it against this
 format.
 
@@ -132,3 +134,37 @@ servers are marked critical).
 
 Only `activity` items draw a spike. `exposure` and `health` items appear in Recent
 activity; the Exposure and Health lines follow `open` and `online`.
+
+## History
+
+`GET /api/history` returns every line of the last 24 hours (at most 5000,
+the newest kept), oldest first. The page reads it once, when the Live view
+opens, right after its first `/api/latest`.
+
+```json
+{
+  "v": 1,
+  "hours": 24,
+  "items": [
+    { "seq": 1042, "at": "2026-11-26T11:12:07Z", "machine": "Server 1", "kind": "activity",
+      "level": 5, "answer": "watch", "title": "Several failed sign-ins in a row" }
+  ]
+}
+```
+
+Each item is exactly an item from a snapshot (above), plus `seq`: the
+snapshot it came in. The page skips items whose `seq` is at or after the
+oldest snapshot `/api/latest` gave it, since it already has those, so no
+line shows twice.
+
+Public site: `demo_publisher.py` adds each snapshot's items to one Upstash
+sorted set, `vitalsigns:activity` (score = the item's time in milliseconds,
+member = the item as JSON), once a minute, and trims it to the last 24 hours
+and 5000 lines every 10 minutes. `api/history.js` reads it with
+`ZREVRANGEBYSCORE` and Vercel caches the answer for 5 minutes. Lab copy:
+`vitals_server.py` keeps the lines in memory, so after a restart its list
+fills up over the next 24 hours.
+
+Health lines ("Stopped reporting", "Reporting again") are made by the page
+itself when a machine's `online` changes, so they aren't in the history:
+they cover only the time the page has been open.

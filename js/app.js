@@ -50,6 +50,13 @@
         if (!d || !Array.isArray(d.snapshots)) throw new Error('not live data');
         return d;
       });
+    },
+    // The last 24 hours of Activity lines, fetched once when the view opens.
+    fetchHistory: function () {
+      return fetch('/api/history').then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      });
     }
   };
 
@@ -97,11 +104,19 @@
   function poll() {
     if (!live.feed) return;
     live.feed.fetchLatest().then(function (data) {
-      var changed = live.model.ingest(data);
+      var model = live.model;
+      var changed = model.ingest(data);
       if (!live.monitor || changed) {
-        if (live.model.machines.length) buildMonitor();
+        if (model.machines.length) buildMonitor();
       }
       updateStatus();
+      // After the first update: fill the list with the rest of the last
+      // 24 hours. Without it (sample data, or an older server) the list
+      // simply starts with the last 15 minutes.
+      if (live.feed.fetchHistory && !model.historyAsked && model.firstSeq !== null) {
+        model.historyAsked = true;
+        live.feed.fetchHistory().then(function (h) { model.ingestHistory(h); }, function () {});
+      }
     }).catch(function () {
       updateStatus();   // keeps showing the last data; status turns to "paused"
     });

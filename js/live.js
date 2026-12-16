@@ -7,6 +7,10 @@
  *
  * The trace runs one update behind real time: alerts from the latest
  * snapshot are spread across the next sweep in the order they happened.
+ *
+ * The log keeps lines for 24 hours ("Activity in last 24 hours"). On first
+ * load it is filled from the 15 minutes in /api/latest and then from
+ * /api/history (ingestHistory) for the rest of the day.
  */
 (function () {
   'use strict';
@@ -40,6 +44,8 @@
   function lastSeenOf(sm) { var t = Date.parse(sm.last_seen); return isNaN(t) ? null : t; }
 
   var ANSWERS = { none: 1, watch: 1, act: 1, good: 1 };
+  var KEEP_MS = 24 * 60 * 60 * 1000;   // how long a line stays in the log
+  var MAX_LOG = 5000;                  // and the most lines it holds
   var KINDS = { activity: 1, exposure: 1, health: 1 };
 
   function LiveModel() {
@@ -51,6 +57,8 @@
     this.tickNo = 0;
     this.lastUpdate = new Date(0);
     this.lastSeq = -1;
+    this.firstSeq = null;      // oldest snapshot in the first /api/latest answer
+    this.historyDone = false;
     this.lastAt = null;        // time of the newest snapshot received (ms)
     this.interval = 15;
     this.pending = [];
@@ -68,7 +76,34 @@
     var i = 0;
     while (i < this.log.length && this.log[i].t > entry.t) i++;
     this.log.splice(i, 0, entry);
-    if (this.log.length > 400) this.log.pop();
+    this.prune();
+  };
+
+  // Lines older than 24 hours leave the log (and it never holds more
+  // than MAX_LOG). The log is newest first, so they're at the end.
+  P.prune = function () {
+    var cutoff = Date.now() - KEEP_MS;
+    while (this.log.length && (this.log.length > MAX_LOG || this.log[this.log.length - 1].t < cutoff)) this.log.pop();
+  };
+
+  // Take in /api/history (the last 24 hours of lines), once, after the
+  // first /api/latest. Lines from snapshots that /api/latest already gave
+  // (seq >= firstSeq) are skipped, so nothing shows twice.
+  P.ingestHistory = function (data) {
+    var self = this;
+    if (this.historyDone || this.firstSeq === null || !data || !Array.isArray(data.items)) return;
+    this.historyDone = true;
+    var cutoff = Date.now() - KEEP_MS;
+    data.items.forEach(function (raw) {
+      if (!raw || typeof raw.seq !== 'number' || raw.seq >= self.firstSeq) return;
+      var it = clean(raw);
+      if (it.t < cutoff) return;
+      self.logId += 1;
+      self.log.push({ id: self.logId, t: it.t, m: it.m, kind: it.kind, verdict: it.answer, text: it.title,
+        n: it.count, info: { title: it.base, level: it.level, details: it.details } });
+    });
+    this.log.sort(function (a, b) { return b.t - a.t; });
+    this.prune();
   };
 
   P.machineKey = function () {
@@ -111,6 +146,7 @@
     var before = this.machineKey();
 
     if (this.lastSeq < 0) {
+      this.firstSeq = snaps[0].seq;
       // First load: show the current state straight away, and fill Recent
       // activity from the history so the page doesn't start empty.
       this.machines = (latest.machines || []).map(function (sm) {
@@ -151,6 +187,7 @@
   P.tick = function (start, N) {
     var self = this;
     this.tickNo += 1;
+    this.prune();
     this.sweepActivity = this.sweepActivity.filter(function (e) { return start > 0 && e.idx < start; });
     this.machines.forEach(function (m) {
       m.expPrev = expAt(m, start, N);
