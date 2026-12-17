@@ -22,8 +22,9 @@ Run it again whenever the knowledge base changes, then commit both files.
 Mockup's "Simulate an alert" list) alone. Use it until js/ai-demo.js is made
 again: its private AI answers are keyed by each entry's case number, so new
 cases in kb-demo.js would pair answers with the wrong case.
-tools/rule_levels.json holds each rule's Wazuh level (Wazuh's own, public),
-which sets the height of its spike; add any new rule numbers there.
+tools/rule_levels.json holds each rule's Wazuh level (Wazuh's own, public);
+its VS level (js/vs-level.js) sets the height of its spike. Add any new rule
+numbers there.
 """
 
 import json

@@ -100,7 +100,7 @@
       if (it.t < cutoff) return;
       self.logId += 1;
       self.log.push({ id: self.logId, t: it.t, m: it.m, kind: it.kind, verdict: it.answer, text: it.title,
-        n: it.count, info: { title: it.base, level: it.level, details: it.details } });
+        n: it.count, info: { title: it.base, level: it.level, vs_level: it.vs, details: it.details } });
     });
     this.log.sort(function (a, b) { return b.t - a.t; });
     this.prune();
@@ -113,6 +113,11 @@
   // A line can stand for many identical alerts ("count", from the
   // publisher combining repeats). It shows as "Title ×N", and its spike on
   // the Activity line is taller the bigger the burst.
+  function vsOf(item, level) {
+    var v = Number(item.vs_level);
+    return v >= 1 && v <= 10 ? Math.round(v) : VS.level(level);
+  }
+
   function clean(item) {
     var level = Math.max(0, Math.min(15, Number(item.level) || 0));
     var count = Math.max(1, Math.floor(Number(item.count) || 1));
@@ -123,7 +128,10 @@
       // "event" is the old name for "activity" (publishers before 10 Dec 2026).
       kind: KINDS[item.kind] ? item.kind : 'activity',
       level: level,
-      spike: Math.min(15, level + (count > 1 ? Math.round(2 * Math.log(count) / Math.LN2) : 0)),
+      // VS level 1-10 (js/vs-level.js): sent by newer publishers, else worked out here.
+      vs: vsOf(item, level),
+      // Spike height on the VS scale: one level higher per doubling of a burst.
+      spike: Math.min(VS.MAX, vsOf(item, level) + (count > 1 ? Math.round(4 * Math.log(count) / Math.LN2 / 3) : 0)),
       count: count,
       answer: ANSWERS[item.answer] ? item.answer : 'none',
       base: title,
@@ -160,7 +168,7 @@
       snaps.forEach(function (s) {
         (s.items || []).forEach(function (raw) {
           var it = clean(raw);
-          self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level, details: it.details });
+          self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level, vs_level: it.vs, details: it.details });
         });
       });
       this.log.sort(function (a, b) { return b.t - a.t; });
@@ -230,12 +238,12 @@
       if (it.kind === 'activity') {
         var f = Math.max(0, Math.min(1, (it.t - t0) / span));
         self.sweepActivity.push({
-          m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.spike,
+          m: it.m, idx: Math.round(lo + f * (hi - lo)), level: it.level, vs: it.spike,
           verdict: it.answer === 'good' ? 'none' : it.answer, text: it.title, t: it.t, n: it.count, fired: false,
-          info: { title: it.base, level: it.level, details: it.details }
+          info: { title: it.base, level: it.level, vs_level: it.vs, details: it.details }
         });
       } else {
-        self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level, details: it.details });
+        self.addLog(it.m, it.kind, it.answer, it.title, it.t, it.count, { title: it.base, level: it.level, vs_level: it.vs, details: it.details });
       }
     });
   };
