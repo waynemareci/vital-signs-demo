@@ -174,14 +174,15 @@
       hs = { v: (dropped ? 0 : ecg(i % 40)) + nz(), c: frac > 0 ? (critOff ? 'act' : 'watch') : (back ? 'good' : 'base') };
     }
 
-    // Activity: a spike per alert; height = Wazuh level, colour = answer.
+    // Activity: a spike per alert; height = VS level (js/vs-level.js), colour = answer.
     var ev = nz() * 0.6, best = 0;
     model.sweepActivity.forEach(function (e) {
       if (!ids[e.m]) return;
       if (prefill && e.idx >= self.cursor) return;
       var d = i - e.idx;
       if (d >= 0 && d < SPIKE.length) {
-        var val = SPIKE[d] * e.level / 15;
+        var vs = e.vs != null ? e.vs : (VS.level(e.level) || 0);
+        var val = SPIKE[d] * vs / VS.MAX;
         if (Math.abs(val) > Math.abs(ev)) ev = val;
         if (RANK[e.verdict] > best) best = RANK[e.verdict];
       }
@@ -885,7 +886,7 @@
         var ans = { act: 'Act now', watch: 'Keep an eye on it', none: 'No action needed' }[se.answer];
         dom.evp.className = 'why evp ' + (se.answer === 'act' ? 'ev-act' : se.answer === 'watch' ? 'ev-watch' : 'ev-none');
         dom.evpRule.textContent = 'Rule ' + e.rule;
-        dom.evpKind.textContent = kindName[e.kind] + ' · level ' + e.level;
+        dom.evpKind.textContent = kindName[e.kind] + ' · ' + VS.label(e.level);
         dom.evpWhen.textContent = 'On ' + se.m + ' at ' + shortTime(se.t) + ' · alert ' + se.n + ' of ' + se.total;
         var K = dom.cmp;
         K.answer.kb.title.textContent = e.title;
@@ -954,7 +955,7 @@
     var answer = l.verdict === 'act' ? 'Act now' : l.verdict === 'watch' ? 'Keep an eye on it'
       : l.verdict === 'good' ? (l.kind === 'health' ? 'Back to normal' : 'Improving') : 'No action needed';
     dom.about.className = 'why evp about activity ' + (l.verdict === 'act' ? 'ev-act' : l.verdict === 'watch' ? 'ev-watch' : 'ev-none');
-    dom.aboutKind.textContent = kindName[l.kind] + (typeof info.level === 'number' ? ' · level ' + info.level : '');
+    dom.aboutKind.textContent = kindName[l.kind] + (typeof info.level === 'number' ? ' · ' + VS.label(info.level, info.vs_level) : '');
     dom.aboutWhen.textContent = 'On ' + l.m + ' at ' + shortTime(l.t) + ' · ' + agoText(l.t) +
       (l.n > 1 ? ' · ' + l.n.toLocaleString() + ' identical alerts within 15 seconds, shown as one line' : '');
     dom.aboutTitle.textContent = found.title;
@@ -1031,7 +1032,8 @@
       : 'A real alert from our test lab, changed to fit this situation') +
       ', with every name and address replaced by a stand-in. Its time and machine differ from this simulated one.';
     dom.aiShownBody.textContent = '';
-    var rows = [['Wazuh’s description', sh.description], ['Wazuh level', sh.level], ['Machine', sh.machine]];
+    var rows = [['Wazuh’s description', sh.description],
+      ['VS level', sh.vs_level != null ? sh.vs_level : VS.level(sh.level)], ['Wazuh level', sh.level], ['Machine', sh.machine]];
     Object.keys(sh.details || {}).forEach(function (k) { rows.push([k.replace(/_/g, ' '), sh.details[k]]); });
     rows.forEach(function (r) {
       if (r[1] === undefined || r[1] === null || r[1] === '') return;

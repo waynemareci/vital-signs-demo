@@ -1688,7 +1688,7 @@ window.KB_EXPLAIN = {
    "The alert's description and details."
   ],
   "todo": [
-   "Treat it by its Wazuh level until an explanation is written."
+   "Treat it by its VS level until an explanation is written."
   ],
   "routine": [],
   "warn": []

@@ -49,6 +49,7 @@ page. Only the delivery of the Live data differs; both follow
 ```
 index.html        page, Mockup | Live switch
 css/style.css     navy and gold styling
+js/vs-level.js    Vital Signs (VS) levels 1-10 from Wazuh's 0-15 (same mapping as the middleware)
 js/monitor.js     the monitor engine: traces, banner, machines, activity
 js/simulator.js   made-up data for the Mockup
 js/live.js        the Live view's model: turns live snapshots into traces
@@ -103,7 +104,8 @@ from lab alerts with every name and address swapped, then copied in with:
 which writes `js/ai-demo.js` (`window.AI_DEMO = null` until then: no AI section).
 It drops anything not meant for a public page (addresses, people's names,
 detail patterns) and stops if something slips through. Each rule's Wazuh
-level (spike height) comes from `tools/rule_levels.json`.
+level comes from `tools/rule_levels.json`; its spike height is the matching
+Vital Signs (VS) level 1-10 (`js/vs-level.js`), and both levels are shown.
 
 ## Preview on your own computer
 

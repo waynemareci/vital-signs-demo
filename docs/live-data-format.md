@@ -62,6 +62,7 @@ them off).
           "machine": "Server 1",
           "kind": "activity",
           "level": 5,
+          "vs_level": 3,
           "answer": "watch",
           "title": "Several failed sign-ins in a row",
           "details": { "user": "WIN-121\\admin", "program": "C:\\Windows\\System32\\svchost.exe" }
@@ -126,7 +127,8 @@ servers are marked critical).
 | `at` | When it happened (UTC) |
 | `machine` | The machine's name, as in `machines` |
 | `kind` | `activity`, `exposure` or `health` (the knowledge base's signal kind). `event` is the old name for `activity` (before 10 Dec 2026); the site still reads it as `activity` |
-| `level` | Wazuh level 0–15 (the highest, for a combined line); sets the spike height on the Activity line |
+| `level` | Wazuh level 0–15 (the highest, for a combined line) |
+| `vs_level` | Vital Signs level 1–10 for `level` (publishers from 17 Dec 2026; the mapping is in `js/vs-level.js` and the middleware's `vs_level.py`). Sets the spike height on the Activity line. When it's missing the page works it out from `level` |
 | `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N activity |
 | `answer` | `none` (no action needed), `watch` (keep an eye on it), `act` (act now), or `good` (an exposure fixed) |
 | `title` | Plain-language title from the knowledge base |
@@ -147,7 +149,7 @@ opens, right after its first `/api/latest`.
   "hours": 24,
   "items": [
     { "seq": 1042, "at": "2026-11-26T11:12:07Z", "machine": "Server 1", "kind": "activity",
-      "level": 5, "answer": "watch", "title": "Several failed sign-ins in a row" }
+      "level": 5, "vs_level": 3, "answer": "watch", "title": "Several failed sign-ins in a row" }
   ]
 }
 ```
