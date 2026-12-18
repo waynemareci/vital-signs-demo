@@ -939,6 +939,19 @@
     return { e: null, title: title, extra: '' };
   }
 
+  // "passed" or "failed" for a check result phrase from the publisher
+  // (demo_publisher.py SIGNATURE_PHRASES); "" when the check gave no
+  // verdict (the file was gone, or no answer).
+  var CHECK_PASSED = ['signed by Microsoft', 'signed by another company',
+    "Windows' own routine, checked", 'started by a Microsoft program'];
+  var CHECK_FAILED = ['not signed', 'changed after signing', 'untrusted signature',
+    'started by another program', 'not a genuine Windows program', "database outside Windows' folder"];
+  function checkOutcome(phrase) {
+    if (CHECK_PASSED.indexOf(phrase) >= 0) return 'passed';
+    if (CHECK_FAILED.indexOf(phrase) >= 0) return 'failed';
+    return '';
+  }
+
   // "About this activity" for the clicked Recent-activity line. Shown
   // while that line's machine is on the monitor.
   P.fillAbout = function (kindName) {
@@ -961,7 +974,10 @@
     dom.aboutAnswer.textContent = answer;
     dom.aboutAnswer.style.color = colorOf(l.verdict === 'none' ? 'good' : l.verdict) || '';
     var extra = [];
-    if (found.extra) extra.push('Signature check: ' + found.extra + '.');
+    if (found.extra) {
+      var outcome = checkOutcome(found.extra);
+      extra.push('Signature check' + (outcome ? ' ' + outcome : '') + ': ' + found.extra + '.');
+    }
     if (info.reason) extra.push('Why this answer: ' + info.reason);
     dom.aboutExtra.hidden = !extra.length;
     dom.aboutExtra.textContent = extra.join(' ');
