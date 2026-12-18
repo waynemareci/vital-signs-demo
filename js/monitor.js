@@ -939,16 +939,19 @@
     return { e: null, title: title, extra: '' };
   }
 
-  // "passed" or "failed" for a check result phrase from the publisher
-  // (demo_publisher.py SIGNATURE_PHRASES); "" when the check gave no
-  // verdict (the file was gone, or no answer).
+  // "passed", "failed" or "needs review" for a check result phrase from the
+  // publisher (demo_publisher.py SIGNATURE_PHRASES); "" when the check gave
+  // no verdict (the file was gone, or no answer). "started by another
+  // program" needs review: an older program's installer and malware both
+  // look like that.
   var CHECK_PASSED = ['signed by Microsoft', 'signed by another company',
     "Windows' own routine, checked", 'started by a Microsoft program'];
   var CHECK_FAILED = ['not signed', 'changed after signing', 'untrusted signature',
-    'started by another program', 'not a genuine Windows program', "database outside Windows' folder"];
+    'not a genuine Windows program', "database outside Windows' folder"];
   function checkOutcome(phrase) {
     if (CHECK_PASSED.indexOf(phrase) >= 0) return 'passed';
     if (CHECK_FAILED.indexOf(phrase) >= 0) return 'failed';
+    if (phrase === 'started by another program') return 'needs review';
     return '';
   }
 
@@ -986,7 +989,8 @@
     dom.aboutOwnBody.textContent = '';
     if (own) {
       dom.aboutOwnHead.textContent = l.n > 1 ? 'This alert (the first of ' + l.n.toLocaleString() + ')' : 'This alert';
-      [['user', 'User'], ['program', 'Program'], ['parent', 'Started by'], ['file', 'File']].forEach(function (r) {
+      [['user', 'User'], ['program', 'Program'], ['parent', 'Started by'], ['file', 'File'],
+       ['signer', 'Signed by'], ['fix_file', 'Fix file']].forEach(function (r) {
         if (own[r[0]]) dom.aboutOwnBody.append(h('dt', null, r[1]), h('dd', 'mono', own[r[0]]));
       });
     }

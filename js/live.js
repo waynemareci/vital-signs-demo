@@ -31,7 +31,7 @@
   }
   // The alert's own user, program, parent program and file (publishers
   // from 15 Dec 2026 on). Text only, cut short; unknown keys are dropped.
-  var DETAIL_KEYS = ['user', 'program', 'parent', 'file'];
+  var DETAIL_KEYS = ['user', 'program', 'parent', 'file', 'signer', 'fix_file'];
   function cleanDetails(d) {
     if (!d || typeof d !== 'object') return null;
     var out = null;
