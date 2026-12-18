@@ -130,7 +130,7 @@ servers are marked critical).
 | `count` | Only when more than 1: how many identical alerts (same machine, kind, answer and title) within this snapshot this line stands for. Shown as "Title ×N"; a bigger burst draws a taller spike, and it counts as N activity |
 | `answer` | `none` (no action needed), `watch` (keep an eye on it), `act` (act now), or `good` (an exposure fixed) |
 | `title` | Plain-language title from the knowledge base |
-| `details` | Only when the alert has any (publishers from 15 Dec 2026): the alert's own `user`, `program`, `parent` (the program that started it) and `file`, as Wazuh recorded them, each at most 260 characters. A combined line carries its first alert's. Shown under "This alert" in About this activity |
+| `details` | Only when the alert has any (publishers from 15 Dec 2026): the alert's own `user`, `program`, `parent` (the program that started it) and `file`, as Wazuh recorded them, each at most 260 characters. From 18 Dec 2026 also, from the agent-side checks, `signer` (who signed the checked file, or for "Windows compatibility fixes installed" the program that started sdbinst) and `fix_file` (the compatibility-database file it installed). A combined line carries its first alert's. Shown under "This alert" in About this activity |
 
 Only `activity` items draw a spike. `exposure` and `health` items appear in Recent
 activity; the Exposure and Health lines follow `open` and `online`.

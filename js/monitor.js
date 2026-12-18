@@ -944,6 +944,22 @@
     return { e: null, title: title, extra: '' };
   }
 
+  // "passed", "failed" or "needs review" for a check result phrase from the
+  // publisher (demo_publisher.py SIGNATURE_PHRASES); "" when the check gave
+  // no verdict (the file was gone, or no answer). "started by another
+  // program" needs review: an older program's installer and malware both
+  // look like that.
+  var CHECK_PASSED = ['signed by Microsoft', 'signed by another company',
+    "Windows' own routine, checked", 'started by a Microsoft program'];
+  var CHECK_FAILED = ['not signed', 'changed after signing', 'untrusted signature',
+    'not a genuine Windows program', "database outside Windows' folder"];
+  function checkOutcome(phrase) {
+    if (CHECK_PASSED.indexOf(phrase) >= 0) return 'passed';
+    if (CHECK_FAILED.indexOf(phrase) >= 0) return 'failed';
+    if (phrase === 'started by another program') return 'needs review';
+    return '';
+  }
+
   // "About this activity" for the clicked Recent-activity line. Shown
   // while that line's machine is on the monitor.
   P.fillAbout = function (kindName) {
@@ -966,7 +982,10 @@
     dom.aboutAnswer.textContent = answer;
     dom.aboutAnswer.style.color = colorOf(l.verdict === 'none' ? 'good' : l.verdict) || '';
     var extra = [];
-    if (found.extra) extra.push('Signature check: ' + found.extra + '.');
+    if (found.extra) {
+      var outcome = checkOutcome(found.extra);
+      extra.push('Signature check' + (outcome ? ' ' + outcome : '') + ': ' + found.extra + '.');
+    }
     if (info.reason) extra.push('Why this answer: ' + info.reason);
     dom.aboutExtra.hidden = !extra.length;
     dom.aboutExtra.textContent = extra.join(' ');
@@ -975,7 +994,8 @@
     dom.aboutOwnBody.textContent = '';
     if (own) {
       dom.aboutOwnHead.textContent = l.n > 1 ? 'This alert (the first of ' + l.n.toLocaleString() + ')' : 'This alert';
-      [['user', 'User'], ['program', 'Program'], ['parent', 'Started by'], ['file', 'File']].forEach(function (r) {
+      [['user', 'User'], ['program', 'Program'], ['parent', 'Started by'], ['file', 'File'],
+       ['signer', 'Signed by'], ['fix_file', 'Fix file']].forEach(function (r) {
         if (own[r[0]]) dom.aboutOwnBody.append(h('dt', null, r[1]), h('dd', 'mono', own[r[0]]));
       });
     }
